@@ -76,6 +76,7 @@ research/edge_study.py       per-indicator trading edge (1y vs any day) and 2x-D
 research/edge_figs.py        fig_edge_trading.png, fig_edge_dca.png
 research/vol_selling.py      VRP by fear level; cash-secured puts / spreads, standalone and on the dry powder
 research/top10_local.py      illustrative top-10 dollar-volume rules (biased sample)
+end_date_oct7/               strategy metrics ending at the Oct 2026 QQQ peak vs later end dates (uses the options-put-hedge code)
 qc/put_writing.py            QC: put writing on real option quotes
 qc/top10_dollar_volume.py    QC: point-in-time top-10 dollar-volume universe with weighting rules
 qc/signals.py                QC-safe port of the dashboard composite (parity-tested to 1e-6)
