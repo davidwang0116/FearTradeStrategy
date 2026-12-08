@@ -72,7 +72,7 @@ The full run parameter exports and matched daily equity are pending. The dates a
 
 ## Reproduction
 
-Upload `qc/main.py`, `qc/signals.py`, and `qc/hedge.py` as one Python project. The bundler also generates a single file for the web editor.
+Upload `qc/main.py`, `qc/signals.py`, `qc/hedge.py`, `qc/course_windows.py` and `qc/risk_limits.py` as one Python project. The bundler also generates a single file for the web editor. The runs below predate the risk limits and pass `capital` explicitly. The limits are off by default, so they reproduce unchanged. [Risk limits and course windows](RISK_LIMITS.md) gives the parameters for the MATH 585 windows.
 
 ```sh
 python tools/build_qc_algorithm.py /tmp/fear_qc_main.py \

@@ -1,7 +1,7 @@
 # FearTradeStrategy — Buying Blood, Not Knives
 A fear-tranche strategy on broad Nasdaq/S&P beta · Math 585 project (midterm Nov 16, 2026; live paper trading after)
 
-[Integration results](integration/README.md) cover the frozen and corrected v2 baselines, the eight modeled configurations, the 2020–2026 slice, and a fresh-start replay. [QuantConnect validation](integration/QUANTCONNECT.md) documents the unhedged cloud runs, matched stress-window tests, and historical option-quote audit.
+[Integration results](integration/README.md) cover the frozen and corrected v2 baselines, the eight modeled configurations, the 2020–2026 slice, and a fresh-start replay. [QuantConnect validation](integration/QUANTCONNECT.md) documents the unhedged cloud runs, matched stress-window tests, and historical option-quote audit. [Risk limits and course windows](integration/RISK_LIMITS.md) describes the stop-loss, drawdown, daily-loss and 99% VaR limits (off by default), the MATH 585 test windows, and thresholds calibrated on 2015–2019.
 
 ## 项目简介（中文）
 把"别人恐惧时我贪婪"做成有数据支撑、能在 QuantConnect 上回测和实盘的宽基指数策略。
@@ -242,7 +242,7 @@ Run the [VIX entry study](vix_entry/README.md) with `python vix_entry/research/a
 
 ## QuantConnect hand-off
 
-[QuantConnect validation](integration/QUANTCONNECT.md) records the completed runs, their settings where documented, and the matched full-window comparison still to do. Upload `qc/main.py`, `qc/signals.py`, and `qc/hedge.py` as one project. Parameters (`core`, `lev`, `tranche_p`, …) are QC parameters.
+[QuantConnect validation](integration/QUANTCONNECT.md) records the completed runs, their settings where documented, and the matched full-window comparison still to do. Upload `qc/main.py`, `qc/signals.py`, `qc/hedge.py`, `qc/course_windows.py` and `qc/risk_limits.py` as one project. Parameters (`core`, `lev`, `tranche_p`, `window`, `var_limit`, …) are QC parameters.
 
 **Checklist for reproducing or extending the cloud runs**
 1. `[PROBE]`: QQQ history from 1999-03-10, VXN from 2008-01-03, VIX from 1999, composite values from 2000-03-08. If

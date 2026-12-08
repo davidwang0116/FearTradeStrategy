@@ -32,6 +32,10 @@ class ModeledPut:
     def value(self):
         return self.bucket + self.mark
 
+    def dollar_delta(self, row):
+        """Dollar delta of the held put (<= 0) at this row's close; the risk limits count it as QQQ exposure."""
+        return self.book.delta(*self._market(row)) if self.book.legs else 0.0
+
     @staticmethod
     def _market(row):
         return row["raw_qqq"], row["rf"], row["vxn"] / 100

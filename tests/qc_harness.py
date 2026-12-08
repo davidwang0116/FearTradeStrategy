@@ -6,7 +6,8 @@ strategy.run() also trades at the next close; LEAN fills at the next open. sync=
 isolate what the one-bar order delay does.
 
 real_signals=True runs the algorithm's own composite and percentile (slow); otherwise p is injected from the panel.
-live=True with store= (a dict) exercises the live-only state saving; account= restores holdings to simulate a restart."""
+live=True with store= (a dict) exercises the live-only state saving; account= restores holdings to simulate a restart.
+Each row also carries the risk limits' view of that close: var (99% VaR after the limits acted), locked, parked."""
 import importlib.util
 import sys
 import types
@@ -60,6 +61,9 @@ class QCAlgorithm:
             def __missing__(p, s): return NS(holdings_value=0.0, invested=False, quantity=0.0, holdings_cost=0.0, average_price=0.0)
         return P({s: NS(holdings_value=q * a.px[s], invested=q != 0, quantity=q, holdings_cost=a.cost.get(s, 0.0),
                         average_price=a.cost.get(s, 0.0) / q if q else 0.0) for s, q in a.qty.items()})
+
+    @property
+    def securities(self): return {s: NS(price=p) for s, p in self.px.items()}
 
     def nav(self): return self.cash + sum(q * self.px[s] for s, q in self.qty.items())
 
@@ -154,6 +158,9 @@ def run_qc(D, start, end, params=None, sync=False, mod=None, real_signals=False,
         a.on_data(Slice(bars))
         v = a.nav()
         h = {s: q * a.px[s] / v for s, q in a.qty.items()}
+        risk = getattr(a, "risk", None)
         rows.append(dict(nav=v, p=getattr(a, "p_last", float("nan")), qqq=h.get("QQQ", 0), spy=h.get("VOO", 0) + h.get("SPY", 0), qld=h.get("QLD", 0), bil=h.get("BIL", 0),
+                         var=getattr(a, "var_last", float("nan")), locked=bool(risk and risk.locked),
+                         parked=risk.parked if risk else 0.0,
                          **{"book_" + k: x for k, x in a.book.items() if isinstance(x, (int, float))}))
     return pd.DataFrame(rows, index=feed.loc[start:end].index), a
