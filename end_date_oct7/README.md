@@ -53,7 +53,7 @@ When the backtest stops at the top, the 2026 insurance is still a pure cost. Thr
 - **The options are model-priced** (the study's central volatility surface), not real quotes.
 - **The 80% and 90% put versions were picked after looking at 2020–2026 results.**
 - **Sharpe has a standard error of about 0.4 over 7 years.** Gaps of 0.1–0.2 between strategies from 2020 are not statistically distinguishable.
-- **Data:** the repo panel stops at a different date for each series (SPY Sep 11, VXN Sep 16, VIX Sep 25, QQQ and T-bills Nov 10, 2026). Later values come from Yahoo daily data in `data/`. QQQ and SPY returns are chained onto the panel's last level, and QLD uses its real returns from Sep 12. Option strikes use raw (unadjusted) QQQ/SPY closes from Yahoo after Sep 11. The T-bill rate is held at 3.75% after Nov 10.
+- **Data:** the repo panel stops at a different date for each series (SPY Sep 11, VXN Sep 16, VIX Sep 25, QQQ and T-bills Nov 10, 2026). Later values come from Yahoo daily data in `data/`. QQQ and SPY returns are chained onto the panel's last level, and QLD uses its real returns from Sep 12. The T-bill rate is held at 3.75% after Nov 10. The put study's loader requires raw QQQ/SPY closes on every date, so Yahoo's are appended after Sep 11. In the fractional-contract mode used here, strikes and option prices use the adjusted series.
 
 ## Layout and how to run
 

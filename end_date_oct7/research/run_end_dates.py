@@ -6,7 +6,7 @@ run that stops at Oct 7 gives the same Oct 7 numbers (checked with --check-causa
 
 The put strategies live on the options-put-hedge branch (options/protective_put/). This script extracts that code
 at a pinned commit into a temporary folder with `git archive`, adds Yahoo daily data from Nov 11 to Dec 4, 2026 to
-its panel (and raw QQQ/SPY closes from Sep 12 on, which the option strikes use), and runs:
+its panel (and raw QQQ/SPY closes from Sep 12 on, which the put study's loader requires), and runs:
   * buy & hold QQQ, buy & hold 50/50 QQQ/SPY, and a 70/30 stock/T-bill mix rebalanced daily
   * v2 live (the frozen fear-tranche accumulator, no options) and v2 + calm 2x (strategy.py)
   * v2 + frozen put, 80% stock + 5%-below put, 90% stock + 5%-below put (options_overlay.py, central surface)
