@@ -1,0 +1,41 @@
+strategy,year,premium_paid,net_put_pnl
+v2 + frozen put,2007,0.0148,-0.0046
+v2 + frozen put,2008,0.0123,0.1018
+v2 + frozen put,2009,0.0256,-0.1111
+v2 + frozen put,2010,0.0303,-0.0223
+v2 + frozen put,2011,0.0163,-0.0121
+v2 + frozen put,2012,0.0297,-0.0268
+v2 + frozen put,2013,0.0143,-0.0277
+v2 + frozen put,2014,0.0333,-0.0151
+v2 + frozen put,2015,0.0147,-0.0227
+v2 + frozen put,2016,0.0309,-0.0261
+v2 + frozen put,2017,0.016,-0.0248
+v2 + frozen put,2018,0.0193,-0.0047
+v2 + frozen put,2019,0.0394,-0.0485
+v2 + frozen put,2020,0.0398,-0.0423
+v2 + frozen put,2021,0.0592,-0.0442
+v2 + frozen put,2022,0.0,0.0704
+v2 + frozen put,2023,0.0394,-0.0251
+v2 + frozen put,2024,0.0191,-0.0218
+v2 + frozen put,2025,0.0266,-0.0314
+v2 + frozen put,2026,0.037,-0.0215
+80% stock + 5%-below put,2007,0.035,-0.0116
+80% stock + 5%-below put,2008,0.0168,0.1527
+80% stock + 5%-below put,2009,0.0376,-0.1217
+80% stock + 5%-below put,2010,0.0566,-0.0394
+80% stock + 5%-below put,2011,0.0306,-0.0189
+80% stock + 5%-below put,2012,0.0532,-0.0511
+80% stock + 5%-below put,2013,0.0315,-0.0579
+80% stock + 5%-below put,2014,0.0698,-0.0329
+80% stock + 5%-below put,2015,0.0294,-0.0421
+80% stock + 5%-below put,2016,0.0565,-0.049
+80% stock + 5%-below put,2017,0.0369,-0.0539
+80% stock + 5%-below put,2018,0.0385,-0.0058
+80% stock + 5%-below put,2019,0.0809,-0.1027
+80% stock + 5%-below put,2020,0.0696,-0.0773
+80% stock + 5%-below put,2021,0.1052,-0.0554
+80% stock + 5%-below put,2022,0.0,0.1486
+80% stock + 5%-below put,2023,0.0771,-0.044
+80% stock + 5%-below put,2024,0.039,-0.0441
+80% stock + 5%-below put,2025,0.0377,-0.0501
+80% stock + 5%-below put,2026,0.0787,-0.0457

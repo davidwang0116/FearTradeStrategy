@@ -213,6 +213,7 @@ research/vol_selling.py      VRP by fear level; cash-secured puts / spreads, sta
 research/top10_local.py      illustrative top-10 dollar-volume rules (biased sample)
 options/                     option studies; protective_put/ holds the put-hedge code (research/), results/,
                              figures/, the QC quote-audit notebook (qc/) and tests/ — see options/README.md
+end_date_oct7/               strategy metrics ending at the Oct 2026 QQQ peak vs Oct 30 and Dec 4 (Yahoo data appended)
 qc/put_writing.py            QC: put writing on real option quotes
 qc/top10_dollar_volume.py    QC: point-in-time top-10 dollar-volume universe with weighting rules
 qc/signals.py                QC-safe port of the dashboard composite (parity-tested to 1e-6)
