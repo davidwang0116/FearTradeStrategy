@@ -45,9 +45,11 @@ class SectorDiversification(QCAlgorithm):
         if tickers is not None:
             symbols = [Symbol.create(t, SecurityType.EQUITY, Market.USA) for t in tickers]
             self.set_universe_selection(ManualUniverseSelectionModel(symbols))
-            # the mean-variance model needs an expected-return magnitude; the same 1%/month for every ETF
-            # leaves the choice to the covariance matrix (a minimum-variance portfolio)
-            magnitude = 0.01 if self.mode == "SECTOR_MV" else None
+            # The mean-variance model needs an expected-return magnitude. Its default optimizer also imposes
+            # sum(w * magnitude) = 2%; giving every ETF the same 2% makes that constraint hold for any fully
+            # invested weights, so the choice is left to the covariance matrix (a minimum-variance portfolio).
+            # (With 1% the constraint is infeasible and LEAN falls back to equal weights.)
+            magnitude = 0.02 if self.mode == "SECTOR_MV" else None
             self.set_alpha(ConstantAlphaModel(InsightType.PRICE, InsightDirection.UP, timedelta(days=31), magnitude))
             if self.mode == "SECTOR_RP":
                 pcm = RiskParityPortfolioConstructionModel(monthly, PortfolioBias.LONG, 1, 252, Resolution.DAILY)

@@ -180,6 +180,9 @@ Execution modes (parameter hedge_exec):
            contracts wider than hedge_max_spread. An unfilled order is cancelled at the window end and the
            intent is rebuilt at the next close, so non-urgent trades wait for a better day instead of
            crossing.
+Re-striking (hedge_restrike, default off): while calm, a held put whose strike has fallen below
+hedge_restrike x spot is replaced by a new put at hedge_moneyness, so the deductible stays near its target
+instead of drifting wider during rallies.
 Every fill is compared with the mid of the latest quote for that contract; the summary reports the
 spread paid (dollars) and the premium traded, for both modes.
 """
@@ -239,6 +242,7 @@ class ProtectivePut:
         self.entry_p = parameter("entry_p", 0.50)
         self.exit_p = parameter("exit_p", 0.90)
         self.roll_delta = parameter("rolldown_delta", -0.60)
+        self.restrike = parameter("restrike", 0.0)     # 0 = off; e.g. 0.80 re-strikes once strike < 80% of spot
         self.exec_mode = parameter("exec", "touch").strip().lower()
         self.win_start = parameter("win_start", 630)
         self.win_end = parameter("win_end", 945)
@@ -247,6 +251,8 @@ class ProtectivePut:
         self.max_spread = parameter("max_spread", 0.30)
         if self.exec_mode not in ("touch", "patient"):
             raise ValueError("hedge_exec must be touch or patient")
+        if not (0 <= self.restrike < self.moneyness or self.restrike == 0):
+            raise ValueError("hedge_restrike must be 0 or below hedge_moneyness")
         if not (571 <= self.win_start < self.win_end <= 955 and self.step > 0
                 and 0.5 <= self.w_max <= 1 and self.max_spread > 0):
             raise ValueError("invalid patient-execution window, step, w_max or max_spread")
@@ -303,6 +309,11 @@ class ProtectivePut:
                     reason, replace_put = "roll-down", True
             if reason is None and days < self.roll_dte and calm:
                 reason, replace_put = "roll", True
+            if (reason is None and calm and self.restrike > 0
+                    and float(self.held.id.strike_price) < self.restrike * close):
+                # Keep the deductible: after a rally the held strike has drifted far below spot, so
+                # re-strike at the target moneyness while it is calm (and cheap) to do so.
+                reason, replace_put = "restrike", True
 
         nav = float(a.portfolio.total_portfolio_value)
         exposure = a.book["core"] + {"QLD": 2, "TQQQ": 3}.get(a.lev_mode, 0) * a.book["lev"]
