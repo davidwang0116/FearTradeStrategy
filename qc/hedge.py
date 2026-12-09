@@ -250,6 +250,9 @@ class ProtectivePut:
             return
         if any(o.symbol.security_type != SecurityType.OPTION for o in a.transactions.get_open_orders()):
             return
+        if intent.submitted_buy and self.pending is None:
+            self.intent = None            # the replacement put was bought: this intent is done
+            return
         urgent = intent.reason == "expiry sale"
         k, w = self._level(minute, urgent)
         if self.pending is not None:
@@ -269,7 +272,7 @@ class ProtectivePut:
             self.stats["reprices"] += 1
             return
         if self.held is not None and a.portfolio[self.held].invested:
-            if held_quote is not None and not intent.submitted_sell:
+            if held_quote is not None and not intent.submitted_sell and not intent.submitted_buy:
                 intent.submitted_sell = True
                 self._submit(self.held, -int(a.portfolio[self.held].quantity), held_quote, w, k)
         elif intent.buy and not intent.submitted_buy and intent.target > 0:
