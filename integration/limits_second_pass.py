@@ -11,7 +11,8 @@ Part 2, allocation together with the limits (every window, reported). Equity sha
 calibrated values: 168 settings x 6 windows. The first pass's base is 80% equity, 80% QQQ, trend guard on.
 
 Feasible in-sample means max drawdown above -10% and daily volatility under 1%, the two targets the limits can meet.
-Every window ends at the last SPY close in the panel (2026-09-11), so window C is partial, as in the first pass.
+Inputs and the SPY benchmark come from calibrate_limits.load_data(): the panel extended with Yahoo closes to 2026-11-10,
+so window C runs to its end on 2026-10-30.
 
 Outputs: integration/results/limits_second_pass_grid.csv and limits_second_pass_allocation.csv.
 """
@@ -59,7 +60,7 @@ def run_allocation(kw):
     rows = []
     for window in C.WINDOWS:
         frame, _ = C.simulate(DATA, GATE, cfg, window)
-        m = C.window_metrics(frame, DATA.rf, DATA.r_spy)
+        m = C.window_metrics(frame, DATA.rf, DATA.r_spy_bench)
         rows.append(dict(kw, window=window, **m, **{f"meets_{k}": v for k, v in C.targets_met(m, window).items()}))
     return rows
 
@@ -76,7 +77,6 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     DATA, GATE = C.load_data()
-    DATA = DATA.loc[:DATA.r_spy.last_valid_index()]
     BASE = C.base_config()
 
     with mp.get_context("fork").Pool(args.workers) as pool:

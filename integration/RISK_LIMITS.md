@@ -34,6 +34,18 @@ In live trading the high-water mark, lock, daily-loss block and parked money are
 
 Each window is a fresh run: the book, high-water mark and limits start at the start date. Pre-start data only warms up indicators: the fear percentile and its inputs, MA200, the VIX gate and, with `var_seed=1`, the VaR lookback. Holdings and P&L never come from before the start.
 
+### Local data for the windows
+
+The local panel stops on 2026-09-11 for SPY, raw QQQ and VXN, and on 2026-09-22 for VIX, before window C ends. [fetch_course_extension.py](../data/fetch_course_extension.py) adds Yahoo Finance daily closes fetched on 2026-12-09 ([yahoo_closes_2026-12.csv](../data/raw/yahoo_closes_2026-12.csv)). CBOE refused the download of its own VIX and VXN files, so those come from Yahoo too. Where the downloads overlap the series they extend, they agree:
+
+- raw QQQ and SPY closes match exactly;
+- QQQ's adjusted returns match the panel exactly;
+- VIX and VXN correlate at 0.998 and 0.994.
+
+[calibrate_limits.py](calibrate_limits.py) splices them in after each source's last close, so window C runs to its last session on 2026-10-30. Nothing up to 2026-09-11 changes, and a test checks that.
+
+The SPY benchmark uses SPY's own dividend-adjusted closes. The panel's `spy` column turned out not to be SPY: its daily returns are 0.84–0.94 times SPY's in every year since 2007, while the raw SPY closes match SPY exactly. Over 2015–2019 the panel series gains 60.5%, against 72.9% for SPY. The strategy's 20% SPY sleeve still uses the panel series, so every published local result stays comparable. The "calibrated, true SPY" rows below rerun the selected thresholds with SPY's own returns in the core. QuantConnect runs use the real SPY.
+
 ## Calibration on 2015–2019
 
 [calibrate_limits.py](calibrate_limits.py) runs the integrated configuration with $10 million in the local engine on 2015–2019 only. That configuration is 80% equity, an 80/20 QQQ/SPY core, the reserve-scaled ladder, the VIX ≥ 24-and-easing gate and the frozen 12-month 85% put on the central surface. The script searches 819 threshold combinations:
@@ -58,30 +70,31 @@ Targets: Sharpe ≥ 1.0 in-sample and ≥ 0.6 out-of-sample, max drawdown under 
 
 | Window | Limits | Sharpe | Max DD | Longest DD (months) | Daily vol | Return | SPY | Targets met |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| IS | off | 0.87 | −11.7% | 18.2 | 0.62% | 57.8% | 60.5% | 1/4 |
-| IS | calibrated | 0.99 | −6.6% | 14.1 | 0.39% | 41.6% | 60.5% | 2/4 (Sharpe, duration missed) |
-| OOS_A | off | 2.21 | −4.9% | 1.7 | 0.66% | 14.6% | 13.9% | 4/4 |
-| OOS_A | calibrated | 2.11 | −3.9% | 1.7 | 0.53% | 11.6% | 13.9% | 4/4 |
-| OOS_B | off | −1.62 | −15.9% | 5.9 | 1.25% | −14.7% | −17.9% | 0/4 |
-| OOS_B | calibrated | −1.32 | −8.9% | 5.9 | 0.57% | −5.0% | −17.9% | 2/4 (Sharpe, duration missed) |
-| OOS_B | VaR only | −1.69 | −8.8% | 5.9 | 0.60% | −7.0% | −17.9% | 2/4 |
-| OOS_C* | off | 0.63 | −7.2% | 3.3 | 0.95% | 4.5% | 5.6% | 4/4 |
-| OOS_C* | calibrated | 0.69 | −4.6% | 3.3 | 0.65% | 3.8% | 5.6% | 4/4 |
-| STRESS_2020 | off | 2.29 | −14.5% | 1.8 | 1.47% | 34.4% | 7.4% | 1/1 |
-| STRESS_2020 | calibrated | 0.80 | −8.1% | 6.0 | 0.58% | 4.3% | 7.4% | 1/1 |
-| STRESS_2020 | VaR only | 0.87 | −8.4% | 5.5 | 0.62% | 5.0% | 7.4% | 1/1 |
-| STRESS_2025 | off | 2.87 | −4.8% | 0.9 | 0.81% | 26.6% | 19.3% | 1/1 |
-| STRESS_2025 | calibrated | 1.52 | −4.8% | 1.0 | 0.50% | 9.8% | 19.3% | 1/1 |
+| IS | off | 0.87 | −11.7% | 18.2 | 0.62% | 57.8% | 72.9% | 1/4 |
+| IS | calibrated | 0.99 | −6.6% | 14.1 | 0.39% | 41.6% | 72.9% | 2/4 (Sharpe, duration missed) |
+| OOS_A | off | 2.21 | −4.9% | 1.7 | 0.66% | 14.6% | 16.1% | 4/4 |
+| OOS_A | calibrated | 2.11 | −3.9% | 1.7 | 0.53% | 11.6% | 16.1% | 4/4 |
+| OOS_B | off | −1.62 | −15.9% | 5.9 | 1.25% | −14.7% | −20.5% | 0/4 |
+| OOS_B | calibrated | −1.32 | −8.9% | 5.9 | 0.57% | −5.0% | −20.5% | 2/4 (Sharpe, duration missed) |
+| OOS_B | VaR only | −1.69 | −8.8% | 5.9 | 0.60% | −7.0% | −20.5% | 2/4 |
+| OOS_C | off | 0.16 | −7.2% | 3.7 | 0.93% | 2.5% | 5.4% | 3/4 (Sharpe missed) |
+| OOS_C | calibrated | 0.21 | −4.6% | 3.6 | 0.62% | 2.7% | 5.4% | 3/4 (Sharpe missed) |
+| STRESS_2020 | off | 2.29 | −14.5% | 1.8 | 1.47% | 34.4% | 8.9% | 1/1 |
+| STRESS_2020 | calibrated | 0.80 | −8.1% | 6.0 | 0.58% | 4.3% | 8.9% | 1/1 |
+| STRESS_2020 | VaR only | 0.87 | −8.4% | 5.5 | 0.62% | 5.0% | 8.9% | 1/1 |
+| STRESS_2025 | off | 2.87 | −4.8% | 0.9 | 0.81% | 26.6% | 22.3% | 1/1 |
+| STRESS_2025 | calibrated | 1.52 | −4.8% | 1.0 | 0.50% | 9.8% | 22.3% | 1/1 |
 
-\*The local panel's SPY series ends on September 11, 2026, so window C covers May 1 to September 11 only. SPY is buy-and-hold over the same sessions. The panel's SPY understates the total return by about 1.4% a year (see the allocation study), so QC's SPY benchmark will be a little higher, mostly in the five-year in-sample window. The VaR-only twin matches the calibrated row in the IS, A, C and 2025 windows. [All windows](results/limits_windows.csv) · [All 819 in-sample runs](results/limits_grid.csv)
+SPY is SPY's own total return over the same sessions (see [Local data for the windows](#local-data-for-the-windows)). Rerunning the calibrated thresholds with SPY's own returns in the core moves Sharpe by at most 0.04 in any window. The VaR-only twin matches the calibrated row in the IS, A, C and 2025 windows. [All windows](results/limits_windows.csv) · [All 819 in-sample runs](results/limits_grid.csv)
 
 The limits bring the in-sample and window-B drawdowns and volatility inside their targets, and both stress tests stay under the 15% loss limit. The other targets remain open:
 
 - In-sample Sharpe reaches 0.99, just under 1.0. The second pass below found nothing that clears 1.0 by more than noise.
 - No setting in the first grid gets the longest in-sample drawdown under 14.1 months (8.3 months at best in the second pass). Limits cut drawdown depth, but recovery still needs equity gains, and less exposure makes recovery slower.
 - Window B starts close to a peak and never recovers before it ends, so its longest drawdown is almost the whole window. Its Sharpe stays negative because the market fell throughout.
+- Window C misses its Sharpe target: 0.21 against 0.6, and 0.69 up to 2026-09-11, where the local data used to end. The strategy was up 6.5% on October 6 and gave back more than half of that by the end; QQQ fell 3.5% on October 30, the window's last session. No setting in the second pass reaches 0.6 in window C; the best is 0.36.
 - The VaR limit keeps exposure low after volatile periods. That turns the 2020 stress window's +34.4% into +4.3%, and the 2025 window's +26.6% into +9.8%.
-- Against SPY, the calibrated limits trail in five of six windows and lead only in window B. With the limits off the strategy leads in four (A, B and both stress windows) but misses the drawdown target in-sample and both the drawdown and volatility targets in window B. The guide moves the score by up to 10% for beating or trailing SPY, and lowers it for material misses on the targets. This write-up keeps the limits on, because the targets apply to every window and the drawdown and volatility misses with the limits off are large.
+- Against SPY, the calibrated limits trail in five of six windows and lead only in window B. With the limits off the strategy leads in three (B and both stress windows) but misses the drawdown target in-sample and both the drawdown and volatility targets in window B. The guide moves the score by up to 10% for beating or trailing SPY, and lowers it for material misses on the targets. This write-up keeps the limits on, because the targets apply to every window and the drawdown and volatility misses with the limits off are large.
 - The thresholds depend on the put. In the offline QC harness, which cannot model the put, the same thresholds trip the 7% drawdown limit three times in 2015–2019 and give in-sample Sharpe 0.79 against 0.88 with the limits off. The cloud run uses real put quotes, which the quote audit found about 25% above the model's ask, so it may land between the two.
 
 These are local-model numbers. They use the synthetic QLD path, next-close fills and modeled put prices, and the QuantConnect windows still need to be run in the cloud.

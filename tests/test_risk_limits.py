@@ -354,3 +354,21 @@ def test_spy_benchmark_return():
     m = window_metrics(frame, pd.Series(0.0, index=days), r_spy)
     assert m["vs_spy"] == pytest.approx(0.03 - (1.10 * 0.95 * 1.02 - 1))
     assert "spy_return" not in window_metrics(frame, pd.Series(0.0, index=days))
+
+
+def test_course_extension_changes_nothing_before_the_splice():
+    from calibrate_limits import load_data, spy_return
+    data, gate = load_data()
+    P = load_panel()
+    old = prepare(P, build_signals(P))
+    raw = pd.read_csv(ROOT / "data" / "raw" / "options_etf_closes.csv", index_col="date", parse_dates=True)
+    vix = pd.read_csv(ROOT / "data" / "raw" / "vix_daily.csv", index_col="DATE", parse_dates=True)["CLOSE"]
+    vix = vix.reindex(old.index)
+    cut = "2026-09-11"                                       # last SPY, raw QQQ and QC VXN close in the panel
+    pd.testing.assert_frame_equal(data.loc[:cut, old.columns], old.loc[:cut])
+    pd.testing.assert_series_equal(data.raw_qqq.loc[:cut], raw.raw_qqq.reindex(old.index).loc[:cut], check_names=False)
+    pd.testing.assert_series_equal(gate.loc[:cut], (vix.ge(24) & vix.lt(vix.shift(20))).loc[:cut])
+    window_c = data.loc["2026-05-01":"2026-10-30", ["r_qqq", "r_spy", "vxn", "raw_qqq", "p", "r_spy_bench"]]
+    assert window_c.notna().all().all() and window_c.index[-1] == pd.Timestamp("2026-10-30")
+    sessions = data.loc["2015-01-01":"2019-12-31"].index
+    assert spy_return(data.r_spy_bench, sessions) == pytest.approx(0.7289, abs=5e-4)   # SPY total return 2015-19

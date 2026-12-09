@@ -12,13 +12,19 @@ daily_loss, var_limit), then to the milder drawdown response (higher dd_equity, 
 The first version broke ties toward the fewest limits instead; that twin ("VaR only") is still reported. Out-of-sample
 and stress windows are only reported, never used to choose.
 
+Data: data/panel.csv, extended past each source's last close (2026-09-11 for SPY, raw QQQ and VXN) with the Yahoo
+closes in data/raw/yahoo_closes_2026-12.csv (data/fetch_course_extension.py), so window C runs to its end on
+2026-10-30. Nothing up to 2026-09-11 changes.
+
 Benchmark: the guide scores each window's return against SPY's. spy_return is buy-and-hold SPY from the window's
-first close to its last, on the same sessions. The panel's SPY understates the total return (about 1.4%/yr in
-2013-2022, see allocation/research/allocation_study.py), so a narrow lead over it is not a safe lead over QC's SPY.
+first close to its last, from SPY's dividend-adjusted Yahoo closes. It is not the panel's "spy" column, which is a
+damped S&P 500 proxy: its daily returns are 0.84-0.94 times SPY's in every year since 2007. The strategy's 20% SPY
+sleeve still uses the panel's series, so every published run stays comparable; the "calibrated, true SPY" rows
+rerun the selected thresholds with SPY's own returns in the core.
 
 Outputs: integration/results/limits_grid.csv (every in-sample run) and limits_windows.csv (limits off, the selected
-thresholds and the VaR-only twin in each window). The local panel ends 2026-09-11 for SPY, so window C covers
-2026-05-01 to 2026-09-11 only. limits_second_pass.py widens the search after the fact.
+thresholds, the VaR-only twin and the true-SPY rerun in each window). limits_second_pass.py widens the search after
+the fact.
 """
 import argparse
 from dataclasses import replace
@@ -58,14 +64,48 @@ def base_config():
     return replace(cell_cfg(.80, .80, "scaled"), name="integrated: 80% equity, 80/20, scaled, VIX gate, 85% put")
 
 
-def load_data():
+RAW = ROOT / "data" / "raw"
+EXTENSION = RAW / "yahoo_closes_2026-12.csv"      # data/fetch_course_extension.py
+
+
+def splice(series, after, values):
+    """`series` up to `after`, then `values` on the later dates (the panel's own values are kept up to `after`)."""
+    late = series.index > after
+    out = series.copy()
+    out[late] = values.reindex(series.index[late]).to_numpy()
+    return out
+
+
+def load_data(spy="panel"):
+    """Course-window inputs: the panel, extended past each source's last close with the Yahoo closes.
+
+    The splice starts the day after each source's last close (SPY and raw QQQ 2026-09-11, QC's VXN 2026-09-11, VIX
+    2026-09-22); the panel's forward-filled VIX/VXN placeholders after those dates are replaced. Nothing up to those
+    dates changes. spy="yahoo" swaps the panel's damped SPY proxy for SPY's dividend-adjusted closes in the core as
+    well (a sensitivity; the calibration uses the panel's series). r_spy_bench is always the true SPY total return.
+    """
+    ext = pd.read_csv(EXTENSION, index_col="date", parse_dates=True)
     panel = load_panel()
+    spy_end = panel.spy.last_valid_index()
+    if spy == "yahoo":
+        panel["spy"] = ext.spy_adj.reindex(panel.index)
+        panel["ret_spy"] = panel.spy.pct_change(fill_method=None)
+    elif spy == "panel":
+        panel["spy"] = splice(panel.spy, spy_end, panel.spy[spy_end] * ext.spy_adj / ext.spy_adj[spy_end])
+        panel["ret_spy"] = splice(panel.ret_spy, spy_end, panel.spy.pct_change(fill_method=None))
+    else:
+        raise ValueError(f"spy must be 'panel' or 'yahoo', not {spy!r}")
+    vxn_end = pd.read_csv(RAW / "qc_mood_dca_daily.csv", encoding="utf-8-sig", usecols=["time", "vxn"],
+                          index_col="time", parse_dates=True).vxn.last_valid_index()
+    vix_raw = pd.read_csv(RAW / "vix_daily.csv", usecols=["DATE", "CLOSE"], index_col="DATE", parse_dates=True)["CLOSE"]
+    panel["vxn"] = splice(panel.vxn, vxn_end, ext.vxn)
+    panel["vix"] = splice(panel.vix, vix_raw.index[-1], ext.vix)
     data = prepare(panel, build_signals(panel))
-    raw = ROOT / "data" / "raw"
-    data = data.join(pd.read_csv(raw / "options_etf_closes.csv", usecols=["date", "raw_qqq"],
-                                 index_col="date", parse_dates=True))
-    vix = pd.read_csv(raw / "vix_daily.csv", usecols=["DATE", "CLOSE"], index_col="DATE",
-                      parse_dates=True)["CLOSE"].reindex(data.index)
+    raw_qqq = pd.read_csv(RAW / "options_etf_closes.csv", usecols=["date", "raw_qqq"], index_col="date",
+                          parse_dates=True).raw_qqq.reindex(data.index)
+    data["raw_qqq"] = splice(raw_qqq, raw_qqq.last_valid_index(), ext.qqq_close)
+    data["r_spy_bench"] = ext.spy_adj.dropna().pct_change().reindex(data.index)
+    vix = splice(vix_raw.reindex(data.index), vix_raw.index[-1], ext.vix)
     return data, vix.ge(24) & vix.lt(vix.shift(20))
 
 
@@ -193,11 +233,13 @@ def main():
     chosen, selected = config(best)
     _, fewest = config(rank(grid, most_limits=False).index[0])
 
+    true_spy, _ = load_data(spy="yahoo")
     rows = []
     for window in WINDOWS:
-        for label, cfg in (("off", base), ("calibrated", selected), ("VaR only (tie)", fewest)):
-            frame, _ = simulate(data, gate, cfg, window)
-            m = window_metrics(frame, data.rf, data.r_spy)
+        for label, cfg, inputs in (("off", base, data), ("calibrated", selected, data),
+                                   ("VaR only (tie)", fewest, data), ("calibrated, true SPY", selected, true_spy)):
+            frame, _ = simulate(inputs, gate, cfg, window)
+            m = window_metrics(frame, data.rf, data.r_spy_bench)
             met = targets_met(m, window)
             rows.append(dict(window=window, limits=label, **m, **{f"meets_{k}": v for k, v in met.items()},
                              **thresholds(cfg)))
