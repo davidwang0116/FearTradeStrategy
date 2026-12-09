@@ -371,7 +371,7 @@ class ProtectivePut:
         if a.transactions.get_open_orders():
             return
         if self.held is not None and a.portfolio[self.held].invested:
-            if held_quote is not None and not intent.submitted_sell:
+            if held_quote is not None and not intent.submitted_sell and not intent.submitted_buy:
                 intent.submitted_sell = True
                 self._submit(self.held, -int(a.portfolio[self.held].quantity), held_quote)
         elif intent.buy and not intent.submitted_buy and intent.target > 0:
@@ -529,6 +529,11 @@ class ProtectivePut:
             a.log(f"[OPT FILL] {a.time} qty={quantity} {event.symbol} price={float(event.fill_price):.2f} "
                   f"fee={fee:.2f} cash={cash:.2f} restricted={self.bucket:.2f}")
         if event.status in (OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.INVALID):
+            if active.bought and event.status == OrderStatus.FILLED and self.intent is not None:
+                # The replacement put is bought, so this intent is complete. Without this the opening
+                # window kept running and sold the new put straight back at the bid (a round trip
+                # through the spread), then re-bought it the next day.
+                self.intent = None
             if active.entry and active.bought:
                 # After premium is paid, unused P1 proceeds rejoin the powder.
                 self.stats["restricted_cash_released"] += self.bucket

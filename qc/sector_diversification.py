@@ -45,7 +45,10 @@ class SectorDiversification(QCAlgorithm):
         if tickers is not None:
             symbols = [Symbol.create(t, SecurityType.EQUITY, Market.USA) for t in tickers]
             self.set_universe_selection(ManualUniverseSelectionModel(symbols))
-            self.set_alpha(ConstantAlphaModel(InsightType.PRICE, InsightDirection.UP, timedelta(days=31)))
+            # the mean-variance model needs an expected-return magnitude; the same 1%/month for every ETF
+            # leaves the choice to the covariance matrix (a minimum-variance portfolio)
+            magnitude = 0.01 if self.mode == "SECTOR_MV" else None
+            self.set_alpha(ConstantAlphaModel(InsightType.PRICE, InsightDirection.UP, timedelta(days=31), magnitude))
             if self.mode == "SECTOR_RP":
                 pcm = RiskParityPortfolioConstructionModel(monthly, PortfolioBias.LONG, 1, 252, Resolution.DAILY)
             elif self.mode == "SECTOR_MV":
