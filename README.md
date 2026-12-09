@@ -11,6 +11,7 @@ A fixed-capital strategy on broad US index beta (QQQ and SPY). It keeps most of 
   - **本地模型：** 2007–2026 年，期权价格用模型估算。最终组合夏普 0.87、最大回撤 −24%，基准分别为 0.71、−39%，但提升不显著。
   - **QuantConnect：** 2012–2026 年，用真实期权报价。只有在耐心挂单（价差成本从权利金的约 4.4% 降到 1.6%），并且在执行价跌到现价 80% 以下时及时调高执行价时，看跌期权才有效：夏普 1.0，最大回撤约 −20%。
   - **多行业分散：** 不如 QQQ/SPY。
+  - **课程测试窗口：** 七个窗口（含 2023-03-06 至 2023-12-06 的盲测窗口）已在 QuantConnect 上跑完；盲测窗口在风控参数下四项指标全部达标（夏普 0.97、最大回撤 −4.4%），但收益低于 SPY。
 - **参数依据：** 每个参数都先由经济含义推出，再看回测里附近取值是否表现相近：
   - 备用资金的大小对应中位数熊市的跌幅；
   - 分档间距对应恐慌期一个月的波动；
@@ -27,8 +28,9 @@ A fixed-capital strategy on broad US index beta (QQQ and SPY). It keeps most of 
 | | allocation + VIX gate, no put | 0.982 | 14.1% | −27.8% |
 | | allocation + VIX gate + put, patient execution, re-strike at 80% | **1.015** | 12.0% | −21.3% |
 | QuantConnect, static cores | QQQ/SPY 50/50 vs nine sector ETFs (equal weight) | 0.987 vs 0.900 | 16.4% vs 13.1% | −30.6% vs −36.7% |
+| QuantConnect, blind window 2023-03-06 → 2023-12-06, $10M | allocation + VIX gate + put, calibrated course risk limits | 0.97 | 7.8% (window return; SPY 13.7%) | −4.4% |
 
-None of the Sharpe improvements over its own baseline is statistically significant (paired block bootstrap; the local factorial also adjusts for multiple comparisons). The gains are concentrated in 2020–2026.
+The blind window meets all four course targets on QuantConnect (longest drawdown 3.9 months, daily volatility 0.32%); all seven course windows are in [integration/RISK_LIMITS.md](integration/RISK_LIMITS.md#quantconnect-runs-of-the-windows). None of the Sharpe improvements over its own baseline is statistically significant (paired block bootstrap; the local factorial also adjusts for multiple comparisons). The gains are concentrated in 2020–2026.
 
 ## Where things are
 

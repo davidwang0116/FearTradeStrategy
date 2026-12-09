@@ -100,13 +100,30 @@ The limits bring the in-sample and window-B drawdowns and volatility inside thei
 - Window C misses its Sharpe target: 0.21 against 0.6, and 0.69 up to 2026-09-11, where the local data used to end. The strategy was up 6.5% on October 6 and gave back more than half of that by the end; QQQ fell 3.5% on October 30, the window's last session. No setting in the second pass reaches 0.6 in window C; the best is 0.36.
 - The VaR limit keeps exposure low after volatile periods. That turns the 2020 stress window's +34.4% into +4.3%, and the 2025 window's +26.6% into +9.8%.
 - Against SPY, the calibrated limits trail in six of seven windows and lead only in window B. With the limits off the strategy leads in four (B, both stress windows and the blind window) but misses the drawdown target in-sample and both the drawdown and volatility targets in window B. The guide moves the score by up to 10% for beating or trailing SPY, and lowers it for material misses on the targets. This write-up keeps the limits on, because the targets apply to every window and the drawdown and volatility misses with the limits off are large.
-- The thresholds depend on the put. In the offline QC harness, which cannot model the put, the same thresholds trip the 7% drawdown limit three times in 2015–2019 and give in-sample Sharpe 0.79 against 0.88 with the limits off. The cloud run uses real put quotes, which the quote audit found about 25% above the model's ask, so it may land between the two.
+- The thresholds depend on the put. In the offline QC harness, which cannot model the put, the same thresholds trip the 7% drawdown limit three times in 2015–2019 and give in-sample Sharpe 0.79 against 0.88 with the limits off. The cloud runs with real put quotes landed between the two: in-sample Sharpe 0.81 calibrated and 0.74 with the limits off (see [QuantConnect runs](#quantconnect-runs-of-the-windows)).
 
-These are local-model numbers. They use the synthetic QLD path, next-close fills and modeled put prices, and the QuantConnect windows still need to be run in the cloud.
+These are local-model numbers. They use the synthetic QLD path, next-close fills and modeled put prices.
+
+## QuantConnect runs of the windows
+
+All seven windows, including the blind window, were run on QuantConnect on December 9, 2026 (project 40728208, `RUNS["<window>_off"]` and `RUNS["<window>_cal"]` in `quantconnect/QuoteBacked_Rationale/run_params.py`): real QQQ, SPY and QLD prices, next-open fills, real option quotes and the thresholds above, unchanged. Statistics come from the daily equity chart with the same definitions as the table above.
+
+| Window | Limits | Sharpe | Max DD | Longest DD (months) | Daily vol | Return | SPY | Targets met |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| IS | calibrated | 0.81 | −7.2% | 14.1 | 0.42% | 36.1% | 72.9% | 2/4 (Sharpe, duration missed) |
+| OOS_A | calibrated | 1.91 | −4.2% | 1.8 | 0.53% | 11.0% | 16.1% | 4/4 |
+| OOS_B | calibrated | −2.03 | −9.3% | 5.9 | 0.47% | −6.7% | −20.5% | 2/4 (Sharpe, duration missed) |
+| OOS_C | calibrated | 0.08 | −4.6% | 3.7 | 0.59% | 2.1% | 5.4% | 3/4 (Sharpe missed) |
+| STRESS_2020 | calibrated | 0.39 | −9.1% | 6.4 | 0.66% | 2.3% | 8.9% | 1/1 |
+| STRESS_2025 | calibrated | 1.42 | −4.4% | 1.0 | 0.43% | 8.6% | 22.3% | 1/1 |
+| OOS_BLIND | calibrated | 0.97 | −4.4% | 3.9 | 0.32% | 7.8% | 13.7% | 4/4 |
+| OOS_BLIND | off | 1.66 | −7.9% | 4.1 | 0.69% | 18.9% | 13.7% | 3/4 (duration missed) |
+
+The cloud confirms the local pattern, a little weaker because real put quotes cost more than the model. The calibrated limits meet the drawdown and volatility targets in every window and the loss limit in both stress windows; the misses are the same as in the local engine. The blind window passes all four targets with the calibrated limits (its longest drawdown, 3.9 months, narrowly). With the limits off the 2020 stress drawdown is −17.2%, beyond the 15% loss limit, which supports keeping the limits on. Limits-off rows, the re-struck put with patient execution and all backtest ids: [docs/QUANTCONNECT.md](../docs/QUANTCONNECT.md#course-windows-including-the-blind-window-project-40728208) · [qc_course_windows.csv](results/qc_course_windows.csv)
 
 ## Blind out-of-sample window
 
-The blind window, 2023-03-06 to 2023-12-06 (192 sessions), was run once with the calibrated thresholds and nothing re-fit. It meets all four out-of-sample targets with the limits on and with them off (table above).
+The blind window, 2023-03-06 to 2023-12-06 (192 sessions), was run once with the calibrated thresholds and nothing re-fit. It meets all four out-of-sample targets with the limits on and with them off in the local engine (table above). On QuantConnect it meets all four with the limits on (Sharpe 0.97, −4.4%, 3.9 months, 0.32%); with them off its longest drawdown is 4.1 months.
 
 - **A calm, rising market.** Only 1% of sessions were in fear, during the regional-bank failures in March 2023, and VIX peaked at 26.5. QQQ returned 28.9% (Sharpe 1.77) and SPY 13.7% (Sharpe 1.00). The strategy holds its core and waits in this kind of market, as in window A.
 - **Drawdown duration passes narrowly.** Both versions peaked on 2023-07-19 and bottomed on 2023-10-26, as long-term yields rose. The calibrated account was back at its peak on 2023-11-07 (3.6 months), the limits-off account on 2023-11-14 (3.9 months). SPY's own longest drawdown in the window was 4.0 months.

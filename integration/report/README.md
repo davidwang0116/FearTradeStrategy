@@ -19,6 +19,9 @@ To build it elsewhere, for example in Overleaf, upload `figures/fig_course_windo
 | Conclusion | One paragraph on the course windows and the blind window. |
 | Appendix A registry | Five rows for the new code. The branch name has a `TODO` comment to replace once merged. |
 | Appendix B checklist | Two items: the QuantConnect runs and merging the branch. |
+| **§11.5 Full-window matched comparison (Dec 9 update)** | Replaced the table made with the original hedge code (round-trip bug) by the corrected execution study and a corrected strike/QLD-cap table (Tables 25–26). |
+| **New §12.7 The windows on QuantConnect (Dec 9 update)** | All seven windows, the blind window included, rerun on QuantConnect with the calibrated limits (Table 32). |
+| Abstract, validation note, agenda, conclusion, checklist (Dec 9 update) | Updated for the two items above. |
 
 The new section contains:
 
@@ -44,3 +47,5 @@ The new section contains:
 | Tables 29–30, Figure 15, in-sample drawdowns | [window_diagnostics.py](../window_diagnostics.py) | `results/window_regimes.csv`, `results/window_afterwards.csv`, `results/is_drawdowns.csv`, `figures/fig_course_windows.pdf` |
 
 All are local-engine runs with central modeled put prices. The QuantConnect runs of the seven windows, the blind window included, are still outstanding.
+
+The December 9 update was compiled where `newtx` is not installed, with `mathptmx` in its place (also Times); the `.tex` still loads `newtxtext,newtxmath`.

@@ -1,6 +1,6 @@
 # Matched quote-backed runs on QuantConnect (Dec 9, 2026)
 
-> **Correction.** The hedged runs in the first table (R2, R4–R9) were made with the original `qc/hedge.py`, which has a round-trip bug in its 09:31–10:00 window: when a buy filled before 10:00, the next minute sold the new put back at the bid, and the next calm day re-bought it. That churn paid the spread about four times too often, but it also kept re-striking the put at 85% of the current price, so it protected better than intended. The bug is fixed (`on_order_event` closes the intent once the replacement put is bought). The execution study below replaces findings 1–4. The controls (R1, R3) are unaffected.
+> **Correction.** The hedged runs in the first table (R2, R4–R9) were made with the original `qc/hedge.py`, which has a round-trip bug in its 09:31–10:00 window: when a buy filled before 10:00, the next minute sold the new put back at the bid, and the next calm day re-bought it. That churn paid the spread about four times too often, but it also kept re-striking the put at 85% of the current price, so it protected better than intended. The bug is fixed (`on_order_event` closes the intent once the replacement put is bought). The execution study below replaces findings 1–4, and the strike and QLD-cap runs (R5–R9) were repeated with the fixed code (T4, T6, T7, T8 in the execution study); findings 4 and 5 are restated there. The controls (R1, R3) are unaffected.
 
 This closes the item left open in `integration/QUANTCONNECT.md`: full-window pairs, with and without the put, on real historical option quotes and with identical settings inside each pair. It also tests the put strike and the leverage cap from `rationale/README.md` on real quotes.
 
@@ -109,6 +109,26 @@ While calm, a held put whose strike has fallen below `restrike` × spot is repla
 
    It costs more premium ($3.6M traded vs $1.2M), which is why it needs the cheap execution.
 4. **Still not statistically significant.** The best ΔSharpe is +0.047 with an interval of [−0.06, +0.12]. In 2012–2019 every hedged variant has a lower Sharpe than its control; the gain comes from 2020 onward.
+
+### Held put by strike after the fix (touch execution)
+
+| Run | Core | Strike | Sharpe | CAGR | Max DD | 2022 | Same-vol bills CAGR / Max DD | ΔSharpe vs control [5%, 95%] |
+|---|---|---|---|---|---|---|---|---|
+| T4 | v2 | 80% | 0.914 | 11.53% | −27.3% | −24.1% | 11.84% / −23.4% | −0.039 [−0.11, 0.01] |
+| T1 | v2 | 85% | 0.910 | 11.03% | −26.5% | −23.4% | | −0.041 [−0.12, 0.02] |
+| T7 | v2, QLD cap 15% | 85% | 0.907 | 10.92% | −26.5% | −23.3% | 11.29% / −22.2% | −0.044 [−0.12, 0.02] |
+| T8 | A+V | 75% | 0.963 | 12.84% | −28.7% | −26.5% | 12.97% / −25.4% | −0.023 [−0.08, 0.02] |
+| T3 | A+V | 80% | 0.953 | 12.47% | −28.7% | | | −0.033 |
+| T2 | A+V | 85% | 0.948 | 12.03% | −27.9% | −25.9% | | −0.037 [−0.11, 0.02] |
+| T6 | A+V | 90% | 0.953 | 11.62% | −25.6% | −23.5% | 11.87% / −23.0% | −0.032 [−0.12, 0.04] |
+
+- Held and bought at the open, no strike from 75% to 90% raises Sharpe, and every one does slightly worse than holding fewer stocks at the same volatility.
+- The old finding that 90% is "clearly too expensive" came from the buggy runs. After the fix, 90% removes about 2 points of drawdown for about 2.5 points of CAGR, like the other strikes.
+- A 15% QLD cap still costs almost nothing (−0.003 Sharpe, −0.11 points of CAGR).
+
+### October 7 endpoint
+
+The two hedged runs to 2026-10-07 from the December 9 discussion reproduce with the fixed code, and matched controls give the same picture as here: the held put lowers Sharpe by 0.03–0.04, the re-struck put with patient execution raises it by 0.03–0.04 (not significant). Table and ids: [docs/QUANTCONNECT.md](../../docs/QUANTCONNECT.md#october-7-endpoint-reruns-with-matched-controls-project-40728208), [results/oct7_reruns.csv](results/oct7_reruns.csv).
 
 ### Caveats for patient execution
 
