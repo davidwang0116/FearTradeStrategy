@@ -1,5 +1,10 @@
 # QuantConnect execution validation
 
+> **Correction (Dec 9).** The original `qc/hedge.py` sold a just-bought put back at the bid when the purchase filled
+> before 10:00, then re-bought it on the next calm day. The long-window hedged runs and the 84-fill quote audit below came
+> from that code, so their fill counts include these round trips. The bug is fixed. Corrected full-window hedged runs are
+> in [docs/QUANTCONNECT.md](../docs/QUANTCONNECT.md). The unhedged baselines are unaffected.
+
 The unhedged baseline and matched stress tests used LEAN 2.5.0.0.18290 and $1 million of starting capital. The equity and index bars keep their trading-session dates. VIX arrived one hour after QQQ and VXN in the cloud backtest. The algorithm waits for the matching session and uses intraday ETF bars for market-on-open fills. A startup trace exposed an early sleeve reset while opening orders were still working. The final runs retain the trend sleeve and guard the allocation while ETF orders are pending.
 
 ## Unhedged baseline
