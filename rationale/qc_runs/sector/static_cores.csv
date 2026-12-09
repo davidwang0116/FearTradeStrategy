@@ -1,0 +1,9 @@
+mode,qc_tool,backtest_id,sharpe,cagr,maxdd,vol,sharpe_2012_2019,cagr_2012_2019,maxdd_2012_2019,sharpe_2020_on,cagr_2020_on,maxdd_2020_on,qc_sharpe,qc_maxdd,dsharpe_vs_qqq_spy,dsharpe_lb5,dsharpe_ub95
+QQQ,ManualUniverse + EqualWeighting,fabe5972979c61777a4e3f33a55f5173,0.998,0.1854,-0.348,0.174,1.322,0.1904,-0.226,0.785,0.1796,-0.348,0.699,-0.348,0.0105,-0.083,0.0986
+QQQ_SPY,ManualUniverse + EqualWeighting (50/50 monthly),4248429afd5ee469a6e9e619f3ed65be,0.987,0.1642,-0.306,0.154,1.314,0.1677,-0.207,0.77,0.1602,-0.306,0.674,-0.306,,,
+SPY,ManualUniverse + EqualWeighting,59e1c5401d48c12b0f176865e6fe8c24,0.933,0.1416,-0.317,0.139,1.251,0.1445,-0.191,0.718,0.1383,-0.317,0.617,-0.334,-0.0471,-0.1444,0.0614
+SECTOR_EW,9 Select Sector SPDRs + EqualWeightingPortfolioConstructionModel,d301f277cae9fea3f1e6f0a625867552,0.9,0.1313,-0.367,0.132,1.202,0.1323,-0.183,0.697,0.1301,-0.367,0.591,-0.367,-0.0851,-0.3434,0.1468
+SECTOR_RP,9 Select Sector SPDRs + RiskParityPortfolioConstructionModel,906885705035c600c35c1d6ab99e1b85,0.917,0.128,-0.352,0.126,1.258,0.1311,-0.161,0.688,0.1245,-0.352,0.598,-0.352,-0.068,-0.3366,0.1875
+SECTOR_MV,9 Select Sector SPDRs + MeanVarianceOptimizationPortfolioConstructionModel,71d225333cf8a95d570d97d80c3b0427,0.9,0.1313,-0.367,0.132,1.202,0.1323,-0.183,0.697,0.1301,-0.367,0.591,-0.367,-0.0851,-0.3434,0.1468
+SECTOR_STOCKS,Fundamental universe (5 largest per Morningstar sector) + SectorWeightingPortfolioConstructionModel,b352272e613b86af65e4cb055bf23e19,0.79,0.1438,-0.344,0.166,1.009,0.1424,-0.173,0.643,0.1454,-0.344,0.624,-0.344,-0.1822,-0.4887,0.0931
+HALF_QQQ_SPY_HALF_SECTOR_EW,daily-rebalanced 50/50 of the QQQ_SPY and SECTOR_EW equity curves (synthetic),synthetic,0.977,0.1483,-0.337,0.139,1.288,0.1501,-0.187,0.764,0.1463,-0.337,,,-0.0112,-0.1352,0.0983
