@@ -1,0 +1,1182 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[letterpaper,margin=1in,headheight=15pt]{geometry}
+\usepackage{setspace,microtype,amsmath,booktabs,tabularx,array,longtable}
+\usepackage{graphicx,xcolor,tikz,pgfplots,caption,enumitem,fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[section]{placeins}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\pgfplotsset{compat=1.17}
+\definecolor{navy}{HTML}{203A55}
+\definecolor{teal}{HTML}{167D7F}
+\definecolor{muted}{HTML}{657586}
+\definecolor{light}{HTML}{E8EFF3}
+\definecolor{gold}{HTML}{A76B29}
+\hypersetup{colorlinks=true,linkcolor=navy,citecolor=teal,urlcolor=teal,pdftitle={Buying Blood, Not Knives: FearTradeStrategy Research Report},pdfauthor={David Wang, Justin Pan, Michael Yuan}}
+\setstretch{1.18}
+\setcounter{tocdepth}{1}
+\renewcommand{\topfraction}{.9}
+\renewcommand{\bottomfraction}{.85}
+\renewcommand{\textfraction}{.08}
+\renewcommand{\floatpagefraction}{.8}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{3pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\setlist{nosep,leftmargin=*}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{MATH 585 \enspace | \enspace FearTradeStrategy}}
+\fancyhead[R]{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\pct}{\%}
+\newcommand{\pp}{\,\text{pp}}
+\newcommand{\repo}{https://github.com/davidwang0116/FearTradeStrategy}
+\newcommand{\headcommit}{0cbdba72b7a17ced8741b7f9545a5c262762d89b}
+\newcommand{\repofile}[2]{\href{https://github.com/davidwang0116/FearTradeStrategy/blob/main/#1}{#2}}
+\newcommand{\snote}[1]{\par\vspace{2pt}\noindent{\footnotesize\textcolor{muted}{\textit{Source:} #1}}\par}
+\newcommand{\validationnote}[1]{\par\smallskip\noindent\textcolor{gold}{\textbf{Outstanding validation.}} #1\par\smallskip}
+\pgfplotsset{researchaxis/.style={width=0.92\linewidth,height=5.7cm,axis line style={muted},tick label style={font=\small},label style={font=\small},legend style={font=\small,draw=none},grid=major,grid style={light},enlargelimits=0.07}}
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+\noindent\textcolor{navy}{\Large\bfseries DUKE UNIVERSITY}\par
+\vspace{4pt}\noindent\textcolor{muted}{MATH 585 \enspace / \enspace Algorithmic Trading Research Project}\par
+\vspace{1.0in}
+{\color{navy}\Huge\bfseries Buying Blood,\par Not Knives\par}
+\vspace{0.35in}
+{\Large An Empirical Investigation of Fear-Driven Equity Allocation, Market Timing, and Downside Risk Management\par}
+\vspace{0.5in}
+\noindent\rule{\linewidth}{0.6pt}\par
+\vspace{0.15in}
+\noindent\begin{tabular}{@{}ll@{}}
+Project & FearTradeStrategy\\
+Authors & David Wang, Justin Pan, Michael Yuan\\
+Instructor & David Ye, Issac Vergara\\
+Date & December 9, 2026 (revised)\\
+Repository & \href{https://github.com/davidwang0116/FearTradeStrategy}{github.com/davidwang0116/FearTradeStrategy}\\
+Evidence cutoff & September 11, 2026 (main backtests); October 30, 2026 (course window C)\\
+\end{tabular}\par
+\vfill
+\noindent\textcolor{muted}{\small This paper reports academic backtests and simulated executions, not live performance or an investment recommendation. Reported numerical results are drawn from the pinned project documentation and the November 28 integration report. Unfinished analyses are explicitly identified.}\par
+\end{titlepage}
+\pagenumbering{roman}
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+This study examines whether equity-market fear can be transformed into a systematic, self-financing portfolio policy that improves risk-adjusted performance. The research progresses from conditional return analysis to a broad-index portfolio with contrarian accumulation, a separate trend-following sleeve and a finite reserve. Three extensions are investigated: changes to equity allocation and reserve sizing, a volatility-index entry gate, and a long-dated protective-put overlay. Using a common local simulation from February 2007 to September 2026, the baseline produces an annualized Sharpe ratio of 0.707, compound annual growth of 11.78\%, and a maximum drawdown of $-38.79\%$. The integrated three-switch configuration produces 0.868, 11.99\%, and $-23.66\%$, respectively, under central modeled option prices. The hedge contributes the largest descriptive reduction in drawdown; allocation and timing contribute primarily to growth. A fresh-start 2020 replay reaches a central modeled Sharpe of 1.021, but the complete historical sample does not reach one, and alternative pricing lowers the replay to as little as 0.995. A paired, dependence-aware bootstrap with multiplicity adjustment finds no statistically established Sharpe superiority over the baseline. Historical-quote QuantConnect simulations show smaller drawdowns in two matched stress windows. However, 44 of 44 audited option purchases have historical asks above the central model ask, with a median gap of 25.4\%; the later subset has a 31.2\% median gap. A matched full-window comparison on historical quotes (2012--2026) finds that the put does not raise Sharpe once real prices are paid ($-0.03$ to $+0.01$, none significant); it remains about as efficient as holding fewer equities, and its benefit is concentrated in 2020 and 2022. A parameter-rationale analysis derives each rule from an economic target rather than from its backtest rank---bear-market depth for the reserve, crisis volatility for the purchase spacing, bear-market duration for the hedge maturity, and the cost of removing drawdown with cash for the put strike---and finds the chosen values on flat regions of the backtest surface. A mean--variance check shows that expected returns rise less than variance in fear, which explains why the risk controls, not the contrarian purchases, carry the Sharpe improvement. A defect in the SPY input series is diagnosed and repaired; the integrated conclusions are unchanged. The risk limits required by the course---a stop-loss on the leveraged sleeve, a drawdown limit, a daily-loss block and a 99\% value-at-risk limit---are added to both engines and calibrated on 2015--2019 alone. In the six required course windows they keep maximum drawdown below 9\% and daily volatility below 0.7\%, but the Sharpe target is met only in the calm window A: the in-sample ratio is 0.99, the 2022 window lies inside a bear market, and the 2026 window ends at the onset of a sell-off. In the blind window, March to December 2023, run once with the parameters unchanged, every target is met: the Sharpe ratio is 1.28 and the maximum drawdown 3.8\%, although the account trails SPY by four percentage points. The limits also give up much of the recovery that follows fear, which is where the contrarian purchases earn their return. These findings highlight the gap between predictive signals and implementable portfolio performance, the importance of comparable risk controls, and the sensitivity of downside insurance to execution assumptions. We present a reproducible research framework and a prioritized validation plan rather than claiming a proven trading advantage.
+\par\medskip\noindent\textbf{Keywords:} behavioral finance; volatility index; asset allocation; contrarian signals; protective puts; Sharpe ratio; backtest overfitting; execution simulation.
+\par\medskip\noindent\textbf{Evidence status.} This report consolidates results recorded in the project repository and the integration report \citep{project,integration,report}. It is not an independent replication. Values are rounded to match the source unless otherwise specified; newly derived arithmetic is labeled. Outstanding validation and subsequent experiments are identified separately. Section~\ref{sec:rationale}, the SPY repair in Section~\ref{sec:spyfix} and the matched historical-quote runs in Section~\ref{sec:qcfull} are new analyses executed for this revision (repository folder \texttt{rationale/}, QuantConnect project 40728208); they are computed, not transcribed. Section~\ref{sec:course}, on the course risk limits and the required test windows, is likewise new for this revision (\texttt{qc/risk\_limits.py}, \texttt{integration/calibrate\_limits.py}).
+\clearpage
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\section{Introduction}\label{sec:intro}
+Periods of financial stress create a tension between immediate risk and prospective reward. A sharp decline in equity prices may reflect deteriorating fundamentals, a rise in required returns, forced selling, or temporary investor pessimism. Each explanation can produce similar observable price movements, but their implications for subsequent performance differ. It is therefore insufficient to observe that historical crises have often been followed by recoveries: a portfolio must withstand the decline, preserve capital for future decisions, and pay for the risk taken during the waiting period.
+
+The project began with the proposition that broad equity exposure should constitute the core of a long-term portfolio, while fear-related signals may inform incremental exposure. Rather than select individual securities, the prototype uses exchange-traded funds representing the Nasdaq-100 and S\&P 500. This keeps the research focused on time variation in aggregate risk and the allocation of a fixed pool of capital. The objective is not to forecast every market movement. It is to investigate whether the incremental information in fear, combined with risk controls, is economically useful after comparing like with like.
+
+A simple conditional-return study can suggest attractive entry opportunities without establishing a feasible portfolio. For instance, consecutive high-volatility days often belong to one episode and their forward returns overlap. Treating those observations as independent investments exaggerates the amount of available capital and understates uncertainty. A recurring contribution plan also implicitly assumes an external source of funds. The project's fixed-capital architecture addresses this distinction by maintaining a reserve that is depleted during accumulation and replenished when the portfolio's rules permit. The return from a funded portfolio must reflect idle cash, entry timing, position overlap, execution costs, and adverse paths before recovery.
+
+\subsection{Research questions and contributions}
+The study is organized around four related questions, with an additional implementation question. Each is evaluated at the most appropriate level of evidence rather than by a single optimized headline metric.
+\begin{table}[htbp]\centering
+\caption{Research questions and evaluation criteria.}\label{tab:questions}
+\begin{tabularx}{\linewidth}{@{}p{0.17\linewidth}Y Y@{}}\toprule
+Question & Hypothesis & Relevant evidence\\\midrule
+H1: Fear & Elevated market fear is associated with higher subsequent equity returns. & Conditional forward returns; event-level results; matched price controls.\\
+H2: Timing & Fear-informed accumulation improves a funded portfolio. & Net performance versus static, price-only and exposure-matched controls.\\
+H3: Allocation & Changes in the core and reserve improve risk-adjusted performance. & Prespecified allocation grid; paired uncertainty; component attribution.\\
+H4: Insurance & Nonlinear downside insurance provides risk efficiency beyond cash and trend following. & Modeled hedge comparisons, matched risk controls and historical quote simulations.\\
+Implementation & The simulated rules can be reproduced under realistic timing and accounting. & Frozen baseline, order-event ledger, quote coverage and aligned execution assumptions.\\\bottomrule
+\end{tabularx}
+\end{table}
+The first contribution is a comparison of fear indicators across multiple return horizons and event definitions. The second is a fixed-capital strategy that separates long exposure, trend risk control and incremental accumulation. The third is a controlled integration of three research directions using eight configurations on a shared dataset. The fourth is an investigation of the gap between theoretical option valuation and observed historical quotes. Finally, the project records rejected hypotheses, code corrections and statistical limitations so that future work is not conditioned solely on attractive backtests.
+
+\subsection{Research design and scope}
+Figure~\ref{fig:framework} summarizes the relationship among these studies. The signal study supplies candidate hypotheses; the baseline supplies the funded policy. The allocation, entry and options work evaluate specific design choices, and the integration stage measures their joint performance. Execution validation and uncertainty assessment are necessary before treating the resulting metrics as evidence of generalizable improvements.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=8mm,>=Latex,every node/.style={font=\small},stage/.style={draw=navy,rounded corners=3pt,fill=light,minimum height=9mm,align=center,text width=91mm},branch/.style={draw=teal,rounded corners=3pt,fill=teal!7,minimum height=12mm,text width=34mm,align=center}]
+\node[stage](a){Economic hypothesis: fear, reversal and risk compensation};
+\node[stage,below=of a](b){Conditional returns and event-level signal evidence};
+\node[stage,below=of b](c){Fixed-capital baseline: core, trend sleeve and reserve};
+\node[branch,below=11mm of c](v){Volatility entry\\timing};
+\node[branch,left=7mm of v](al){Allocation and\\reserve sizing};
+\node[branch,right=7mm of v](p){Options-based\\risk control};
+\node[stage,below=11mm of v](d){Common-engine factorial comparison};
+\node[stage,below=of d](e){Statistical robustness and quote-backed validation};
+\draw[->,muted](a)--(b);\draw[->,muted](b)--(c);
+\draw[->,muted](c.south)--(v.north);\draw[->,muted](c.south)--++(0,-4mm)-|(al.north);\draw[->,muted](c.south)--++(0,-4mm)-|(p.north);
+\draw[->,muted](v)--(d);\draw[->,muted](al.south)|-([yshift=4mm]d.north)--(d.north);\draw[->,muted](p.south)|-([yshift=4mm]d.north)--(d.north);\draw[->,muted](d)--(e);
+\end{tikzpicture}
+\caption{Research framework. The three component investigations are integrated before assessing generalizability and execution realism.}\label{fig:framework}
+\end{figure}
+
+The primary evaluation window is February 1, 2007 through September 11, 2026. The study also reports historical subperiods and accounts initialized in 2020. These are not clean prospective tests, because the later data have influenced research choices. Section~\ref{sec:course} reports the six fixed windows required by the course and the blind out-of-sample window, each run as a fresh \$10 million account. The repository contains additional exploratory studies, including volatility selling, leveraged-ETF alternatives, and a dollar-volume universe. These are useful context but are not equivalent to the integrated portfolio and should not be merged into its headline result without aligned tests.
+
+\section{Theoretical Background and Related Literature}\label{sec:lit}
+\subsection{Diversification and the role of broad-market exposure}
+Mean--variance portfolio theory formalizes the trade-off between expected return and variance, including the contribution of covariance among securities \citep{markowitz}. For portfolio weights $w$ and return covariance $\Sigma$, portfolio variance is $w^\top\Sigma w$. Diversification is valuable when assets are not perfectly correlated; it is not a guarantee against market-wide losses. The capital asset pricing model relates expected excess returns to exposure to aggregate market risk under strong equilibrium assumptions \citep{sharpe1964}. These ideas motivate focusing on diversified indices rather than on the idiosyncratic outcomes of a small selected universe.
+
+The chosen ETFs are nevertheless not independent asset classes. QQQ and SPY share exposure to large US equities, particularly large technology companies. Changing their relative weight can alter industry concentration and the portfolio's sensitivity to growth-stock valuations. A higher observed Sharpe for a Nasdaq-heavy mix may reflect sample-specific equity composition rather than a permanent benefit from concentration. In this research, the correct comparison is therefore not only QQQ versus SPY, but dynamic exposure versus benchmarks with comparable equity risk and implementation assumptions.
+
+\subsection{Behavioral overreaction and risk compensation}
+The behavioral-finance literature offers one explanation for contrarian return patterns. De Bondt and Thaler \citep{debondt} study whether extreme past stock returns are followed by reversals, interpreting evidence in light of overreaction. The present project investigates a different unit of analysis---broad index exposure rather than winner and loser stock portfolios---but the underlying economic motivation is related. If investors overreact to alarming information, prices may recover as expectations normalize. This relationship is an empirical hypothesis, not a causal assumption.
+
+A competing explanation is time-varying expected returns. Higher volatility and falling prices may coincide with a higher required risk premium. Subsequent average returns could then compensate for genuine uncertainty rather than reflect mispricing. Conditional means cannot distinguish these mechanisms by themselves. Measuring the forward-return distribution, adverse excursions, and dependence across episodes is necessary to understand whether a signal identifies an attractive but risky state or a persistent behavioral anomaly.
+
+\subsection{Trend following and contrarian exposure}
+Time-series momentum research finds evidence that an asset's own historical return can predict subsequent returns over certain horizons \citep{moskowitz}. The presence of momentum and reversal at different horizons is compatible with an economic environment in which information diffuses gradually, trends persist, and severe pessimism sometimes reverses. A contrarian portfolio that increases exposure into a falling market and a trend policy that reduces exposure can therefore coexist as separate mechanisms.
+
+The baseline's trend sleeve attempts to reduce exposure during sustained weakness; the reserve sleeve captures incremental opportunities identified by fear. The separation is important: if both policies operate on the same capital without explicit accounting, apparent protection can be offset by accumulation or by a hedge that remains in place after equity exposure has been reduced. The integrated portfolio must be evaluated as a whole, not merely as the sum of individually promising signals.
+
+\subsection{Implied volatility and nonlinear risk protection}
+Volatility indices summarize option-implied expectations of near-term variability. They are not direct probabilities of a market decline. Implied volatility reflects both expectations and the price paid for volatility risk, and a change in a volatility index need not predict the direction of the underlying index. The VIX is based on S\&P 500 options; VXN is based on Nasdaq-100 options. The term structure and downside skew can convey information not captured by a single short-horizon index value \citep{cboe}.
+
+The Black--Scholes framework provides a useful reference for modeling the value of a European option under idealized assumptions \citep{blackscholes}. Actual ETF options differ in exercise features, liquidity, quote availability and implied-volatility surfaces. A protective put can provide a nonlinear payoff in a downturn but has a premium cost; it is not equivalent to reducing equity exposure linearly. The key question is whether its cost and portfolio interactions are justified by the observed reduction in risk, relative to simpler alternatives.
+
+\subsection{Performance evaluation and data snooping}
+The Sharpe ratio summarizes mean excess return relative to its variability \citep{sharpe1994}. It is widely used but can obscure skewness, tail loss and path dependence. A strategy can improve its Sharpe by lowering volatility while sacrificing compounded growth. Maximum drawdown, expected shortfall, recovery duration, and implementation costs provide complementary perspectives.
+
+A large search over correlated trading configurations also introduces selection bias. An extreme backtest result can emerge from sampling variability even when none of the tested rules is superior. The Deflated Sharpe Ratio explicitly addresses selection and non-normal returns \citep{bailey}. In this study, paired block resampling and simultaneous decision bounds are the main reported safeguards. Deflated Sharpe analysis is a proposed supplement, not an already completed result. The fact that several historical periods were inspected during development is a separate limitation that a multiplicity correction does not remove.
+
+\section{Data and Research Methodology}\label{sec:data}
+\subsection{Data inventory and coverage}
+The local research uses a pinned daily market panel and additional datasets for specific analyses. Its full-period portfolio results span 4,934 sessions according to the integration report. The underlying option-price experiments are simulations, even when the model inputs are observed market prices. Historical quotes in QuantConnect provide a separate source of execution evidence beginning in the documented quote era, not a complete replacement for the earlier modeled history.
+\begin{table}[htbp]\centering
+\caption{Data sources, uses and material limitations.}\label{tab:data}
+\begin{tabularx}{\linewidth}{@{}p{0.19\linewidth}Y Y@{}}\toprule
+Series & Role & Limitation or coverage issue\\\midrule
+QQQ, SPY & Broad-index returns, allocations and price signals. & Original SPY series omitted dividend reinvestment; rebuilt from 2007 in data version 2 (Section~\ref{sec:spyfix}).\\
+VIX, VXN & Fear levels and composite ranking; VXN used in option model. & Pre-2008 VXN proxy; one material local/cloud discrepancy.\\
+VIX3M, SKEW & Term-structure and tail-risk candidates. & Different historical start dates constrain comparisons.\\
+QLD & Leveraged sleeve. & Local history includes a synthetic path; cloud uses observed ETF prices.\\
+T-bill rates / BIL & Cash-reserve return and benchmark risk-free proxy. & Local approximation differs from BIL or unremunerated cash.\\
+Historical option quotes & Historical bid/ask and simulated fills in LEAN. & Completed-fill audit only; daily marks, missing quotes and capacity remain open.\\
+Valuation and sentiment & Supplementary signal analysis. & Lagging, availability, and differing frequencies require care.\\
+Yahoo Finance closes & SPY, QQQ, VIX and VXN after September 11, 2026 (course window C); SPY total-return benchmark. & Fetched December 9, 2026; checked against the panel where they overlap (Section~\ref{sec:course}).\\\bottomrule
+\end{tabularx}
+\snote{Project root, VIX study, and QuantConnect integration notes \citep{project,vix,qc}.}
+\end{table}
+
+The integration documentation records a SHA-256 hash of the pinned market panel, \nolinkurl{494f82e1b87eb7de4aea32fbb195fb51578ba82798827a02b87410f231353198}. Versioning the panel and the source commit is important because changes to adjusted closes, data vendors or preprocessing can change both signals and outcomes. The source files for the full set of optional constituent and credit inputs are not all checked in. Where data are unavailable, the correct treatment is to restrict each comparison to shared eligible dates, not to impute a favorable signal.
+
+\subsection{Data version 2: SPY total return}\label{sec:spyfix}
+The allocation study found that the panel's SPY series understates both the mean and the volatility of SPY. The cause is now identified. The series was exported from QuantConnect with the \texttt{TotalReturn} normalization, which adds each dividend to the price in dollars instead of reinvesting it \citep{qcnorm}. Accumulated dividends then sit in the price as cash that does not compound. Against Yahoo adjusted SPY over January 2025--September 2026, the panel's daily returns have a beta of 0.871, and its level equals the raw SPY close plus a dollar offset that steps up by each quarterly dividend (\$1.70--\$1.99 per share in 2024--2026).
+
+With the raw close $R_t$ available from January 2007, the accumulated dividends are $C_t=\text{panel}_t-R_t$. Because $\text{panel}_t-\text{panel}_{t-1}=(R_t-R_{t-1})+\text{dividend}_t$, the reinvested total return is
+\begin{equation}
+ r_t=\frac{\text{panel}_t-\text{panel}_{t-1}}{\text{panel}_{t-1}-C_{t-1}}.
+\end{equation}
+$C_t$ is smoothed into a non-decreasing path because the two closes come from different vendors; it enters only the denominator. The rebuilt series reproduces the reference values (Table~\ref{tab:spyfix}). It is stored as a new panel, \texttt{data/panel\_spytr.csv}, and the pinned panel is unchanged. Rerunning the integration and allocation studies on it moves every integrated Sharpe ratio by less than 0.006 (Section~\ref{sec:allocation}).
+\begin{table}[htbp]\centering
+\caption{SPY series before and after the rebuild.}\label{tab:spyfix}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Check & Original panel & Rebuilt & Reference\\\midrule
+2013--2022 annualized & 10.76\% & 12.46\% & 12.42\% (fund NAV)\\
+2022 & $-16.07\%$ & $-18.23\%$ & $-18.17\%$ (fund NAV)\\
+Beta to Yahoo adjusted SPY, 2025--2026 & 0.871 & 1.000 & 1\\
+Annualized volatility, 2007--2026 & 17.1\% & 19.4\% & ---\\\bottomrule
+\end{tabular}
+\snote{\texttt{data/fix\_spy\_total\_return.py}. Reference returns as recorded in the allocation study from the State Street SPY fact sheet. Before January 2007 the dividend path is interpolated and flagged; no reported backtest uses that period.}
+\end{table}
+
+\subsection{Information set and timing conventions}
+Let $\mathcal F_t$ denote information available through trading session $t$. A decision rule is causal if its inputs are measurable with respect to $\mathcal F_t$ at the stated decision time. Local simulations evaluate signals at close $t$ and implement equity changes at the next close. QuantConnect's documented cloud implementation uses the next open for ETF orders. The conventions cannot be interchanged when evaluating gap risk or attributing differences between engines.
+
+Volatility and equity bars can become available at different times. In the cloud traces, VIX arrived later than QQQ and VXN. The algorithm's synchronization checks therefore matter both for numerical parity and for avoiding a stale or future signal. The local baseline's QLD exit originally evaluated the gain and age at the close on which the exit traded, rather than the preceding signal close. The corrected reference uses the latter. The published original remains reproducible; the timing correction is used for subsequent comparisons.
+
+For event studies, a 63-session return is calculated following the next-close entry. In comparisons split at January 1, 2020, a training signal must have its full outcome window before the split. This prevents an outcome that uses later-period returns from being included in training. It does not make the later period a genuinely untouched test, since results there informed subsequent research choices.
+
+\subsection{Portfolio accounting and metrics}
+Define $V_t$ as total net asset value, including all cash sleeves and marked positions. With no contributions or withdrawals, the daily portfolio return is
+\begin{equation}
+ r_{p,t}=\frac{V_t}{V_{t-1}}-1.
+\end{equation}
+When comparing portfolios, $V_t$ must reflect fees and relevant transaction cash flows exactly once. Options bought at an ask price represent an asset after purchase; the premium is a cash outflow but not a second deduction from NAV. Separate reserve balances prevent the same capital from financing multiple positions.
+
+Let $x_t=r_{p,t}-r_{f,t}$ denote a daily excess return, $T$ the number of observations, and $Y$ elapsed calendar years. The annualized Sharpe convention used in the local integrated work is based on daily excess returns. The mathematical reference definitions used in this report are
+\begin{align}
+ \widehat S &= \sqrt{252}\,\frac{\overline{x}}{s_x}, & \widehat\sigma &= \sqrt{252}\,s_{r_p},\\
+ \mathrm{CAGR} &= \left(\frac{V_T}{V_0}\right)^{1/Y}-1, & \mathrm{MDD} &= \min_{0\leq t\leq T}\left(\frac{V_t}{\max_{0\leq u\leq t}V_u}-1\right).
+\end{align}
+The exact variance, risk-free series, annualization and date conventions must match the implemented code when reproducing published numbers. Cloud Sharpe values are platform-reported and may differ. Maximum drawdown is a path statistic: the single largest loss from a prior peak. The duration of the drawdown and the magnitude of other drawdowns are not captured by MDD alone.
+
+Additional proposed metrics include the mean loss among the worst five percent of daily returns (historical expected shortfall), the ratio of CAGR to absolute maximum drawdown, recovery time in sessions, and reserve availability. These metrics should be calculated on identical daily calendars. A return series shorter than one year can be annualized mechanically, but its estimated annualized mean and Sharpe are exceptionally sensitive to sample noise.
+
+\subsection{Experimental comparisons and inference}
+The design distinguishes five types of comparisons: conditional signal analysis, funded backtests, risk-matched controls, historical-quote simulations, and prospective research. Only the first four currently have recorded evidence. Static buy-and-hold and cash-reserve benchmarks help establish an economic reference. Paired comparisons, in which both policies experience the same market history, reduce noise attributable to common market shocks.
+
+The primary local comparison uses a frozen corrected baseline and three experimental switches. Because returns are serially dependent and configurations share market exposures, an independent-day bootstrap would be inappropriate. The integration work uses 5,000 paired resamples of 63-session blocks and simultaneous one-sided 95\% bounds for comparisons against the corrected baseline. The allocation study separately reports a family-wise analysis of 45 contrasts, with alternative block lengths from 21 to 252 sessions. These methods quantify uncertainty conditional on the historical sample and the selected family; they do not transform a retrospective sample into a prospective trial.
+
+\section{Empirical Analysis of Market Fear}\label{sec:fear}
+\subsection{Initial conditional-return evidence}
+The original research compares volatility, valuation and price indicators using historical conditional forward returns. The principal observation is a positive relationship between certain fear indicators and subsequent equity returns. The root documentation reports an average forward one-year QQQ return of approximately 33\% on days with VIX at least 30, compared with 13.5\% across arbitrary days \citep{project,midterm}. Figure~\ref{fig:conditional} presents this reported result, which is a conditional sample mean rather than a portfolio return.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,ybar,bar width=25pt,ymin=0,ymax=40,ylabel={Mean forward 12-month return (\%)},symbolic x coords={All days,VIX at least 30},xtick=data,nodes near coords,point meta=y,nodes near coords style={font=\small},width=.76\linewidth,height=5.5cm]
+\addplot[fill=teal!80,draw=teal] coordinates {(All days,13.5) (VIX at least 30,33.0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Reported conditional one-year QQQ returns. Observations may overlap; the comparison does not represent separate funded investments.}\label{fig:conditional}
+\snote{Original project README and midterm presentation \citep{project,midterm}.}
+\end{figure}
+
+The original indicator research also reports associations for VXN, VIX relative to its trailing mean, and valuation-based measures. Some variables, such as RSI, realized volatility and short-horizon price declines, do not show a similarly robust positive relationship in the initial screen. These are not independent experiments: many volatility and price variables share information, and the published table includes the best rule within each family. Their role is to motivate hypotheses, not to establish an unconditional ranking of predictors.
+\begin{table}[htbp]\centering
+\caption{Selected original indicator results, reported best rules.}\label{tab:indicators}
+\begin{tabularx}{\linewidth}{@{}p{.28\linewidth}p{.25\linewidth}Y@{}}\toprule
+Indicator & Reported threshold & Forward one-year excess vs ordinary day\\\midrule
+VIX & $\geq40$ & $+37$ percentage points\\
+VXN & $\geq40$ & $+31$ percentage points\\
+VIX spike & $\geq1.5\times$ trailing mean & $+15$ percentage points\\
+Equity risk premium & $\geq70$th percentile & $+7.8$ percentage points\\
+Trailing P/E & $\leq40$th percentile & $+5.2$ percentage points\\
+CAPE & $\leq30$th percentile & $+4.8$ percentage points\\\bottomrule
+\end{tabularx}
+\snote{Root README \citep{project}. Valuation studies use a different monthly S\&P historical sample; the figures should not be compared as if dates and instruments were identical.}
+\end{table}
+
+\subsection{From signal days to independent episodes}
+The unit of observation matters. Suppose many consecutive days share a common future recovery. A conditional average calculated over those days gives that recovery a large weight, even when the number of independent crises is small. A day-weighted estimator answers the question of what returns followed a randomly selected qualifying day. An episode-weighted estimator gives each cluster approximately equal influence. Neither alone answers the fixed-capital portfolio question.
+
+For a signal indicator $I_t$, an illustrative day-weighted difference in forward returns is
+\begin{equation}
+ \widehat\Delta_h=\frac{\sum_t I_t R_{t,h}}{\sum_t I_t}-\frac{1}{|\mathcal T|}\sum_{t\in\mathcal T}R_{t,h},
+\end{equation}
+where $\mathcal T$ is the shared eligible calendar and $R_{t,h}$ is the return over a specified future window. The event-weighted analogue replaces the first average with the mean of episode-level averages. Inferences should preserve blocks of related outcomes rather than treat adjacent trading sessions as independent.
+
+\subsection{A funded interpretation of the signal}
+A valid portfolio experiment confronts the signal with capital scarcity. Keeping a reserve imposes an opportunity cost during rising markets; deploying it early can leave little capital for subsequent declines. A later attractive signal may be irrelevant if the reserve has already been spent. Conversely, a strategy that remains underinvested in a rising market may appear attractive in a selected crash window but underperform over an entire cycle.
+
+The project compares sentiment-weighted accumulation with an internally funded policy. The latter has no external replenishment and must recycle its own capital. This feature connects the signal study to portfolio construction and makes the following baseline a necessary experimental step. It also provides a clear interpretation of negative findings: an indicator can have a positive forward-return association while failing to improve risk-adjusted performance in a funded strategy.
+
+\section{Baseline Portfolio Construction}\label{sec:baseline}
+\subsection{Portfolio architecture}
+The historical v2 policy has an unguarded equity core, a trend-guarded equity sleeve, a spendable reserve and an incremental leveraged sleeve. At initialization, the intended equity target is 70\% and the reserve is 30\%. Half of the equity target is allocated to the trend sleeve. Although the reference core is described as a nominal 50/50 QQQ/SPY basket, the trend sleeve initially holds QQQ rather than the basket. When the guard is on, the actual equity composition is therefore approximately 75\% QQQ and 25\% SPY. The exposure then drifts with returns and trade decisions \citep{integration,report}.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small]
+\fill[navy!82] (0,0) rectangle (4.2,1.2);\fill[teal!85] (4.2,0) rectangle (8.4,1.2);\fill[gold!75] (8.4,0) rectangle (12,1.2);
+\node[text=white,align=center] at (2.1,.6){\bfseries 35\%\\Unguarded core};
+\node[text=white,align=center] at (6.3,.6){\bfseries 35\%\\Trend sleeve};
+\node[text=white,align=center] at (10.2,.6){\bfseries 30\%\\Reserve};
+\draw[muted,->,>=Latex] (10.2,0)--(10.2,-.55)--(3.1,-.55)--(3.1,-1.0);
+\draw[muted,->,>=Latex] (10.2,-.55)--(8.9,-.55)--(8.9,-1.0);
+\node[draw=navy,rounded corners,align=center,text width=45mm,minimum height=10mm] at (3.1,-1.5){Core accumulation\\during qualifying fear};
+\node[draw=teal,rounded corners,align=center,text width=45mm,minimum height=10mm] at (8.9,-1.5){Incremental leveraged\\sleeve in simulation};
+\end{tikzpicture}
+\caption{Initial neutral v2 architecture. The boxes show initial weights, not fixed exposure throughout the sample. Reserve use is subject to available capital.}\label{fig:sleeves}
+\end{figure}
+
+The composite signal combines volatility, drawdown and a price-sentiment proxy. A causal expanding percentile, with a minimum 504-session history, gives an indicator a context relative to prior observations. The pre-2008 VXN proxy uses a fixed mapping from VIX. This substitution is another reason to test sensitivity to data coverage, particularly because the most severe early drawdown occurs during the financial crisis.
+
+\subsection{Economic roles and interaction of components}
+The unguarded core provides continuing broad equity exposure; the trend sleeve provides a mechanism for reducing exposure during a sustained downtrend. The reserve represents capital not currently invested in the equity sleeves, and the contrarian accumulation rule studies whether allocating some of that reserve during fear is preferable to static deployment. The separate leveraged sleeve introduces additional beta exposure in the historical simulation. Its behavior must be evaluated under daily leverage compounding, not by simply doubling long-horizon index returns.
+
+The design also distinguishes spendable reserve from funds parked by the trend guard. If parked funds are allowed to finance accumulation, a reduction in trend exposure might be immediately offset by the contrarian sleeve. Conversely, if they are restricted, a portfolio can report substantial total cash while having little spendable reserve. This accounting distinction is needed to interpret capacity constraints and risk. The research documents the reference sizing and signal definitions in the versioned repository, which serves as the specification for the historical simulations \citep{project,integration,report}.
+
+\subsection{Benchmarks and baseline performance}
+Table~\ref{tab:baseline} reproduces the main local benchmark comparison. The 50/50 buy-and-hold benchmark that is initialized once and allowed to drift is especially relevant because the original v2 core also drifts. The static 70/30 benchmark is important because the reserve itself lowers market exposure. A comparison against a fully invested equity portfolio alone would confound the effects of the timing rules with the effect of carrying cash.
+\begin{table}[htbp]\centering
+\caption{Local baseline and benchmark results, 2007--2026.}\label{tab:baseline}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Portfolio & Sharpe & CAGR & Max DD\\\midrule
+50/50 QQQ/SPY, daily rebalanced & 0.64 & 12.8\% & $-52\%$\\
+50/50 QQQ/SPY, bought once & 0.66 & 13.7\% & $-52\%$\\
+Static 70\% equity / 30\% bills & 0.68 & 11.9\% & $-37\%$\\
+Corrected v2 & 0.707 & 11.78\% & $-38.79\%$\\\bottomrule
+\end{tabularx}
+\snote{Root README and integration reference \citep{project,integration}. Benchmark values are rounded as reported.}
+\end{table}
+
+The corrected v2 Sharpe is higher than the reported fully invested and static-reserve benchmarks, but the improvement over the static reserve is small and its maximum drawdown is slightly worse. Its compounded return is also lower than that of the unguarded, drifting 50/50 equity basket. This is not an unequivocal dominance result. It motivates the search for improvements that preserve growth while reducing downside exposure, and it emphasizes the need to include transaction costs and appropriately matched comparators.
+
+\subsection{Baseline correction and reproducibility}
+The integrated repository preserves the published v2 version at commit \texttt{613318c} and reports reproducing the original results file byte for byte. The subsequent QLD exit-timing correction moves the April 2020 sale from April 29 to April 30. The reported Sharpe changes from 0.707479 to 0.707395; CAGR changes from 11.7805\% to 11.7795\%, and maximum drawdown remains $-38.79\%$. The numerical effect is small, but enforcing the stated information set is essential when all candidate configurations are compared. The original and corrected metrics should not be silently substituted for one another.
+
+\section{Asset Allocation Optimization}\label{sec:allocation}
+\subsection{Hypotheses and experiment design}
+The allocation study investigates the amount of equity exposure and the split between Nasdaq and S\&P exposure. A larger equity target can raise expected growth but leaves less reserve for future opportunities. A larger QQQ weight can increase technology concentration and alter drawdown behavior. The design also considers reserve-scaled and fixed ladders, and the effect of resetting basket weights at trade events.
+
+The registered grid includes 15 static mixes, 15 dynamic strategies with reserve-scaled sizing, and 10 additional fixed-ladder configurations. Equity targets of 70\%, 75\% and 80\% are crossed with a range of QQQ/SPY mixes. The inference family comprises 20 mix comparisons and 25 strategy comparisons, totaling 45. By recording the search and the decision rule before running the grid, the allocation study reduces the temptation to report only the most attractive cell \citep{allocation}.
+\begin{table}[htbp]\centering
+\caption{Selected reserve-scaled dynamic allocation results.}\label{tab:alloc}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+&\multicolumn{2}{c}{Sharpe}&\multicolumn{2}{c}{CAGR (\%)}&\multicolumn{2}{c}{Max DD (\%)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Core &70\%&80\%&70\%&80\%&70\%&80\%\\\midrule
+100\% SPY &0.57&0.58&8.4&8.7&$-39$&$-38$\\
+50/50 &0.68&0.70&11.1&11.6&$-39$&$-38$\\
+70/30 &0.71&0.73&12.1&12.7&$-39$&$-38$\\
+80/20 &0.72&0.75&12.6&13.3&$-39$&$-38$\\
+100\% QQQ &0.75&0.77&13.7&14.4&$-40$&$-39$\\\bottomrule
+\end{tabular}
+\snote{Allocation README \citep{allocation}. Equity targets head paired columns. Figures are rounded to the source precision.}
+\end{table}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xlabel={QQQ share of target basket (\%)},ylabel={Reported Sharpe},xmin=0,xmax=100,ymin=.5,ymax=.82,legend pos=north west,height=5.8cm]
+\addplot[teal,mark=*,thick] coordinates {(0,.57)(50,.68)(70,.71)(80,.72)(100,.75)};\addlegendentry{70\% equity}
+\addplot[navy,mark=square*,thick] coordinates {(0,.58)(50,.70)(70,.73)(80,.75)(100,.77)};\addlegendentry{80\% equity}
+\addplot[muted,dashed,domain=0:100,samples=2] {.707};\addlegendentry{Corrected v2}
+\end{axis}
+\end{tikzpicture}
+\caption{Descriptive Sharpe by basket composition for selected reserve-scaled cells. Points are historical configurations, not a fitted response curve.}\label{fig:allocation}
+\end{figure}
+
+\subsection{Interpretation and multiple comparisons}
+The most Nasdaq-heavy cell at 80\% equity reaches a reported Sharpe of 0.77 and CAGR of 14.4\%, with maximum drawdown near $-39\%$. These numbers exceed the baseline Sharpe and CAGR descriptively. However, 19 of the 45 comparisons would have passed without multiplicity adjustment, while none passes the reported simultaneous criterion. The smallest step-down $p$-value is approximately 0.11. This result illustrates why selecting the best observed configuration is not a reliable method for establishing a superior allocation.
+
+A second issue is that the allocation candidates change more than the equity target and QQQ share. They change the asset held by the trend sleeve, allow basket weights to reset on events, and alter the scale of incremental allocation. The bridge comparison at the original nominal 70\% equity and 50/50 core reduces Sharpe from about 0.707 to 0.682. The documented bridge attributes approximately $-0.020$ to the trend basket change and $-0.005$ to event resets. The integrated allocation switch must therefore be interpreted as a bundled design change, not as the isolated effect of owning more equities.
+
+\subsection{Reserve exhaustion and data integrity}
+The observed maximum drawdown changes comparatively little across dynamic equity targets even though static portfolios experience a substantial increase in drawdown as equity weight rises. The allocation study finds that reserves were already depleted across candidate cells at the financial-crisis trough, while the trend guard had shifted some funds out of equity. This is a path-specific mechanism, not evidence that larger allocations are generally free of additional risk. More granular reporting of time-varying exposure, spendable reserve and drawdown duration would explain the effect more convincingly than a single maximum drawdown statistic.
+
+A material data problem limits the allocation conclusion. In the project's panel, the SPY series produces 10.76\% annualized return for 2013--2022, compared with 12.42\% reported in the cited State Street factsheet; its reported 2022 return also differs. The historical panel understates both the mean and volatility according to the project's allocation review. A uniform return uplift is not an adequate correction, since it cannot restore the actual time series or the covariance between SPY and QQQ. The series has since been rebuilt as a reinvested total return (Section~\ref{sec:spyfix}) and the allocation study rerun. The ranking survives but narrows: at 70\% equity, the all-SPY core rises from 0.570 to 0.594 Sharpe while the all-QQQ core is unchanged at 0.746; none of the 45 tests passes, and the smallest step-down $p$-value rises from 0.11 to 0.205. In the integrated factorial, Sharpe ratios change by $-0.001$ to $+0.005$, CAGR rises by 0.2--0.6 points and maximum drawdowns deepen by 0.3--1.0 points; the all-switch configuration becomes 0.869, 12.2\% and $-24.1\%$ against 0.709, 12.2\% and $-39.8\%$ for corrected v2, still without a positive simultaneous lower bound ($-0.028$).
+
+\section{VIX Entry Signals and Market Timing}\label{sec:vix}
+\subsection{Absolute and relative fear}
+The volatility study asks whether a more selective definition of market fear improves the timing of incremental exposure. In addition to absolute VIX thresholds, it examines rolling percentile ranks, changes in the index over different horizons, and combinations of a high level with subsequent easing. The search includes 1,188 parameter cells representing 1,116 distinct rules; the training and later periods are 2008--2019 and 2020--2026, respectively. Alternative term-structure, price-recovery, breadth and credit-spread signals are evaluated on their common coverage dates \citep{vix,vixreview,report}.
+
+An elevated volatility level is conceptually distinct from a reduction in volatility. A high level identifies an environment of uncertainty, whereas easing may indicate that immediate fear has begun to recede. Conditioning on both may avoid some rapidly deteriorating environments. However, easing can also occur during a temporary recovery in a persistent bear market. A change in the volatility index can therefore be evaluated only by the subsequent return and risk distribution, not by its intuitive interpretation.
+\begin{table}[htbp]\centering
+\caption{Selected 63-session conditional returns.}\label{tab:vixreturns}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Condition & 2008--2019 & 2020--2026\\\midrule
+All eligible dates &3.93\%&5.44\%\\
+VIX $\geq24$ (all signal days) &7.4\%&9.3\%\\
+VIX $\geq24$ and 20-session easing &10.5\%&10.8\%\\
+First VIX $\geq24$ per episode: excess vs mean &+1.68 pp&+0.32 pp\\\bottomrule
+\end{tabularx}
+\snote{VIX study and integration report \citep{vix,report}. The last row is an excess return, not a conditional return level.}
+\end{table}
+
+\subsection{Why event-level results are weaker}
+The day-weighted return differences are substantial for the high-VIX/easing rule, but the later sample is highly concentrated. Half of its 128 qualifying days occur in a single episode in April--August 2020. Removing that largest episode reduces the episode comparison to a negative spread of approximately $-2.53$ percentage points in the reported study. The later day-weighted spread excluding 2020 is also negative for this rule. The sample is therefore not equivalent to 128 independent replications of the same phenomenon.
+
+The implementation review records 42 standalone signals, with 26 eligible for its training pass criteria and 11 passing. None of those eleven meets the same conditions later. In the updated joint date-shift diagnostic, 27.1\% of shifts produce at least eleven passes. These results do not support a conclusion that the search found a stable standalone timing advantage. They are compatible with a large exploratory search identifying favorable patterns in a limited number of market events.
+
+\subsection{Incremental information beyond price conditions}
+A particularly useful diagnostic compares first-trigger episodes to days with similar equity drawdown and realized volatility but lower VIX. The review matches three lower-VIX comparison dates for each episode when available, excludes overlapping outcomes within each focal comparison, and computes an equally weighted episode-level difference. The sample covers 15 of 16 earlier episodes and 11 of 12 later episodes. Matching is retrospective, and control dates may recur across focal episodes; this is neither a causal estimator nor an independently replicated trading experiment.
+\begin{table}[htbp]\centering
+\caption{Retrospective comparison with lower-VIX dates of similar price conditions.}\label{tab:matchedvix}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Period & Episodes & Trigger & Controls & Difference\\\midrule
+2008--2019 &15/16&6.41\%&6.00\%&+0.41 pp\\
+2020--2026 &11/12&5.19\%&6.47\%&$-1.28$ pp\\\bottomrule
+\end{tabular}
+\snote{VIX implementation review \citep{vixreview}. Returns use the same 63-session horizon; episode controls were selected retrospectively.}
+\end{table}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,ybar,bar width=18pt,ymin=0,ymax=8,ylabel={Mean 63-session return (\%)},symbolic x coords={2008--2019,2020--2026},xtick=data,legend style={at={(.5,1.12)},anchor=south,legend columns=2},nodes near coords,nodes near coords style={font=\scriptsize},height=5.4cm,width=.85\linewidth]
+\addplot[fill=teal!75,draw=teal] coordinates {(2008--2019,6.41)(2020--2026,5.19)};\addlegendentry{High-VIX episodes}
+\addplot[fill=navy!45,draw=navy] coordinates {(2008--2019,6.00)(2020--2026,6.47)};\addlegendentry{Matched controls}
+\end{axis}
+\end{tikzpicture}
+\caption{Matched price-condition diagnostic. The sign of the incremental VIX association changes across research periods.}\label{fig:vixmatch}
+\end{figure}
+
+This comparison suggests that a substantial part of the apparent fear effect may already be captured by price declines and realized volatility. It does not imply that volatility information is useless in every state. Rather, it identifies a stronger research question: whether a volatility condition adds value to a funded policy that already reacts to price weakness. A future experiment should freeze a price-only rule and its VIX-conditioned counterpart, use a shared calendar and costs, and report the incremental differences in the decisions actually changed by the VIX condition.
+
+\subsection{Staging, exit rules and portfolio implications}
+The tactical studies also examine immediate versus delayed entry, staged deployment, cancellation of remaining allocations when fear normalizes, and alternative holding periods. These studies account for the opportunity cost of unused reserves and distinguish raw profit from incremental timing value relative to additional market exposure. No tested alternative establishes a consistent advantage over the simple first-trigger benchmark. A longer holding period may increase raw profit because it leaves the portfolio exposed to equity for longer, not because it identifies a superior exit.
+
+The funded study includes a composite baseline and a no-core-tranche control, with the leveraged sleeve retained where appropriate. This isolates the core tranche gate rather than attributing all existing timing mechanisms to VIX. The integrated candidate uses one predefined high-and-easing gate for the core tranches, leaving other baseline rules unchanged. It reduces the number of local full-history core tranches from 24 to 16 and modestly increases historical Sharpe. Given the event evidence, this is appropriately interpreted as a candidate portfolio change, not a validated forecast of higher future returns.
+
+\section{Options and Downside Risk Management}\label{sec:options}
+\subsection{Economic question and payoff intuition}
+The initial strategy reduces some exposure through the trend guard and holds a finite reserve. Both mechanisms can reduce risk, but they may also reduce participation in a recovery. Options introduce a different payoff geometry: the sensitivity of the position changes with the underlying price. The research asks whether this property improves the historical risk--return trade-off when compared with a lower-equity or cash-diluted portfolio, rather than whether an option overlay maximizes raw CAGR.
+
+For an illustrative long equity position with a protective put and a strike $K$, the gross expiration value per share before premiums and costs is $S_T+(K-S_T)^+=\max(S_T,K)$. This static identity describes terminal payoff only, not the path of a dynamically hedged, diversified portfolio. Premium expenditure, rolling, dividends, basis risk, execution, and portfolio exposure all matter. Figure~\ref{fig:payoff} illustrates the mathematical payoff of a few structures that appear in the historical research. It is a conceptual comparison rather than a performance simulation.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xlabel={Underlying price at expiration (initial price = 100)},ylabel={Gross terminal value},xmin=55,xmax=145,ymin=50,ymax=150,legend style={at={(.02,.98)},anchor=north west},height=6cm]
+\addplot[muted,dashed,thick,domain=55:145,samples=2]{x};\addlegendentry{Equity only}
+\addplot[teal,very thick] coordinates {(55,85)(85,85)(145,145)};\addlegendentry{Protective put}
+\addplot[navy,thick,densely dotted] coordinates {(55,70)(70,85)(85,85)(145,145)};\addlegendentry{Put spread overlay}
+\addplot[gold,thick,dashdotted] coordinates {(55,70)(70,85)(85,85)(110,110)(145,110)};\addlegendentry{Put-spread collar}
+\end{axis}
+\end{tikzpicture}
+\caption{Stylized gross payoff functions with normalized underlying and illustrative strikes. Premiums, early exercise, costs and dynamic exposure are omitted.}\label{fig:payoff}
+\end{figure}
+
+A put spread limits the range of protection, while a collar sacrifices upside participation in exchange for premium financing. The options investigation includes these structures alongside outright protective puts. The empirical results matter more than their theoretical attractiveness, because an exposure that looks inexpensive at inception may deliver inadequate protection in the tail.
+
+\subsection{Model-based option valuation}
+The local research uses a Black--Scholes reference with a VXN-based implied-volatility surface. For a European put with spot $S$, strike $K$, time to maturity $\tau$, risk-free rate $r$, dividend yield $q$, and implied volatility $\sigma$, the benchmark formula is
+\begin{align}
+ P &= Ke^{-r\tau}\Phi(-d_2)-Se^{-q\tau}\Phi(-d_1),\\
+ d_1 &= \frac{\log(S/K)+(r-q+\sigma^2/2)\tau}{\sigma\sqrt{\tau}},\qquad d_2=d_1-\sigma\sqrt{\tau},
+\end{align}
+where $\Phi$ is the standard normal cumulative distribution function. The equation makes clear that the modeled premium depends on the chosen volatility input and maturity, not simply on a market-wide volatility index. American-style ETF options may also have early-exercise value not fully captured by the European reference.
+
+The project's surface approximates differences in implied volatility by strike and maturity, using VXN as an observable volatility anchor. Three model assumptions are reported: a central surface, a pessimistic surface with a larger skew/spread assumption, and a flatter term-structure response. The central spread model widens as volatility increases. Purchases are modeled at the ask, sales at the bid, and positions marked at the midpoint. A stress-period midpoint may overstate the value that could be realized on liquidation. Accordingly, the scenario analysis tests model sensitivity; it is not a calibrated confidence interval for historical option prices.
+\begin{table}[htbp]\centering
+\caption{Option-pricing scenario interpretation.}\label{tab:surfaces}
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}Y Y@{}}\toprule
+Surface & Modeling change & Research implication\\\midrule
+Central & Reference VXN-based skew, term structure and spreads. & Baseline theoretical valuation, not observed quotes.\\
+Pessimistic & Higher skew, wider spreads and different ATM volatility assumption. & Tests more adverse premium and execution assumptions.\\
+Flat-term & Smaller long-dated volatility response to near-term spikes. & Tests whether crisis mark-to-market protection relies on the term response.\\\bottomrule
+\end{tabularx}
+\snote{Protective-put documentation and integration README \citep{put,integration}.}
+\end{table}
+
+\subsection{Portfolio accounting and basis risk}
+The integrated overlay represents a long-dated hedge on the unguarded equity exposure. It uses whole contracts and separates option sale proceeds from spendable accumulation capital. This prevents the same cash from being allocated simultaneously to a new hedge and to the equity reserve. The resulting accounting identity is
+\begin{equation}
+ V_t = E^{u}_t + E^{g}_t + L_t + C^{s}_t + C^{r}_t + O_t,
+\end{equation}
+where $E^u$ is unguarded equity, $E^g$ includes the trend sleeve and its parked cash, $L$ is the leveraged sleeve, $C^s$ is spendable reserve, $C^r$ is restricted option proceeds, and $O$ is the marked option position. Each term is mutually exclusive. Reconciliation must account for contract quantities, fees and settlements from the actual modeled or simulated order event, not a planned order alone.
+
+QQQ options do not exactly hedge SPY or a changing mixture of the two ETFs. A put can reduce exposure to the common equity component while leaving residual basis risk. It can also overlap with an existing trend guard. In the full-equity hold experiments, the trend sleeve moved out of equity while the option remained in place, producing net-short exposure during parts of the financial crisis. The project reports 111 such days and a minimum net exposure of approximately $-0.13$ for the all-equity hold cells. This illustrates why hedge sizing and the actual time-varying equity book must be considered jointly.
+
+\subsection{Standalone options experiments}
+The initial options study evaluates twelve combinations of coverage, exit and allocation of proceeds under three pricing surfaces. A later extension reports 141 registered setups spanning maturity, strike, coverage, budgets, staggered hedges, exit structures, basis and combinations of equity allocation and strike. Account-size and period sensitivities are included. The extended report uses its own frozen hedge reference; its baseline values are not identical to the integrated put implementation, and the two should not be pooled as if they were one experiment \citep{put,putext}.
+\begin{table}[htbp]\centering
+\caption{Selected standalone extended options experiments, 2007--2026.}\label{tab:options}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Configuration & Sharpe & CAGR & Max DD\\\midrule
+Unhedged v2 &0.707&11.78\%&$-38.79\%$\\
+Frozen hedge (12-month put) &0.805&10.24\%&$-24.73\%$\\
+3-month put &0.678&10.36\%&$-38.76\%$\\
+6-month put &0.786&10.68\%&$-27.62\%$\\
+18-month put &0.777&9.78\%&$-24.20\%$\\
+90\% strike &0.815&9.71\%&$-22.65\%$\\
+95\% strike &0.815&9.00\%&$-20.52\%$\\
+Put spread &0.750&10.94\%&$-32.55\%$\\
+Put-spread collar &0.692&9.94\%&$-33.31\%$\\
+80\% core / 95\% strike &0.865&10.04\%&$-20.21\%$\\
+90\% core / 95\% strike &0.855&11.16\%&$-25.12\%$\\\bottomrule
+\end{tabularx}
+\snote{Extended options report \citep{putext}. Central modeled prices, continuous account initialized with \$1 million. These are historical simulation labels, not proposed live positions.}
+\end{table}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xlabel={Maximum drawdown magnitude (\%)},ylabel={CAGR (\%)},xmin=18,xmax=42,ymin=8.5,ymax=12.5,height=6.3cm,clip=false]
+\addplot[only marks,mark=*,mark size=3pt,teal] coordinates {(24.73,10.24)(20.21,10.04)(25.12,11.16)};
+\addplot[only marks,mark=square*,mark size=2.5pt,navy] coordinates {(38.79,11.78)};
+\addplot[only marks,mark=triangle*,mark size=2.5pt,muted] coordinates {(38.76,10.36)(27.62,10.68)(24.20,9.78)(32.55,10.94)(33.31,9.94)(20.52,9.00)(22.65,9.71)};
+\node[font=\scriptsize,anchor=south east] at (axis cs:38.79,11.78){v2};
+\node[font=\scriptsize,anchor=south east] at (axis cs:24.73,10.24){Frozen};
+\node[font=\scriptsize,anchor=north west] at (axis cs:20.21,10.04){80/95};
+\node[font=\scriptsize,anchor=south] at (axis cs:25.12,11.16){90/95};
+\node[font=\scriptsize,anchor=south] at (axis cs:32.55,10.94){Spread};
+\node[font=\scriptsize,anchor=north] at (axis cs:33.31,9.94){Collar};
+\end{axis}
+\end{tikzpicture}
+\caption{Selected return--drawdown observations from the extended model study. The figure plots reported configurations rather than claiming a statistically efficient frontier.}\label{fig:frontier}
+\end{figure}
+
+The frozen hedge materially reduces drawdown but costs compounded return. Shorter-maturity protection in the reported three-month configuration provides little full-window reduction in maximum drawdown. Higher strikes reduce drawdown but impose additional premium drag. The put spread and put-spread collar do not improve the reported full-window risk--return comparison relative to the frozen hedge. The 80\% core/95\% strike combination has the highest full-window Sharpe among the reported extension candidates at the stated account size, but its advantage was identified after examining earlier results and disappears under a leave-one-decline-out diagnostic excluding the December 2021--November 2023 decline. This is an exploratory interaction, not independent confirmation of an optimal structure.
+
+The 90\% core/95\% strike combination achieves a modeled Sharpe of 1.070, 17.50\% CAGR and $-14.85\%$ drawdown over the 2020--2026 continuous slice, versus 0.923, 15.51\% and $-18.94\%$ for the standalone frozen hedge. However, its paired 90\% interval for the Sharpe difference spans zero (approximately $[-0.090,0.417]$ at \$1 million, central prices), and the fresh-start sensitivity reduces the result. These findings are best treated as evidence motivating historical-quote validation. They do not establish that a chosen parameter combination has an expected Sharpe above one.
+
+\subsection{Complementarity with the trend guard}
+The standalone study includes a useful two-factor experiment that separates the trend guard from the put. Figure~\ref{fig:guard} compares drawdown across four configurations. The reported drawdown falls from $-49.29\%$ without either mechanism to $-38.79\%$ with the guard alone, $-35.17\%$ with the put alone, and $-24.73\%$ with both. The descriptive risk reductions suggest that the mechanisms need not be redundant. However, maximum drawdown is nonlinear and its worst episode may change, so these differences are not additive estimates of causal protection.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xbar,bar width=15pt,xmin=0,xmax=58,xlabel={Maximum drawdown magnitude (\%)},symbolic y coords={Both,Put only,Trend only,Neither},ytick=data,nodes near coords,nodes near coords style={font=\small},height=5.4cm,width=.83\linewidth]
+\addplot[fill=teal!75,draw=teal] coordinates {(24.73,Both)(35.17,Put only)(38.79,Trend only)(49.29,Neither)};
+\end{axis}
+\end{tikzpicture}
+\caption{Standalone modeled drawdown comparison of two risk controls. Source: extended options report \citep{putext}.}\label{fig:guard}
+\end{figure}
+
+\subsection{Risk-matched comparison with cash}
+The relevant economic comparison is not simply hedged versus unhedged. A portfolio holding less equity may have a similarly low volatility without paying option premiums. The integration research uses a cash-diluted control: a fixed 70.8\% weight in corrected v2 with the remaining weight in bills, calibrated to match the daily volatility of the put strategy through 2019. This control is more informative than simply lowering the core target, because the baseline deploys reserves dynamically and a lower target can lead to higher exposure later in a crash.
+\begin{table}[htbp]\centering
+\caption{Integrated put compared with a volatility-matched bills blend.}\label{tab:cash}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+Full-period configuration & CAGR & Vol. & Sharpe & Max DD\\\midrule
+Corrected v2 &11.78\%&15.23\%&0.707&$-38.79\%$\\
+Corrected v2 + put &10.33\%&10.92\%&0.815&$-24.72\%$\\
+Volatility-matched bills blend &8.95\%&10.78\%&0.707&$-28.41\%$\\\bottomrule
+\end{tabularx}
+\snote{Integration results and report \citep{integration,report}. The blend is calibrated through 2019 and uses no modeled implementation charge.}
+\end{table}
+
+The put strategy produces 10.33\% CAGR versus 8.95\% for the blend in the complete local window. In the later period, the fixed-weight blend produces 12.94\% versus 15.83\% for the put strategy. This is encouraging descriptive evidence that nonlinear protection may provide more than a simple reduction in daily variance. The comparison remains contingent on the option model, the earlier calibration, and the fact that both periods were examined during development. A full-window maximum-drawdown-matched control would be even more sensitive to hindsight, because the matching target would use the realized worst loss.
+
+\subsection{Rejected hypotheses: volatility selling and alternative overlays}
+The project also investigates whether volatility risk premiums can finance or improve the reserve. The root documentation reports that conditional cash-secured put-writing experiments did not establish an improvement over unconditional writing, and that adding the strategy to reserve capital changed Sharpe by only about 0.00--0.02 under its central model. The reported block-bootstrap intervals cross zero, and the apparent advantage disappears under cheaper assumed premiums. The research also finds that the gap between implied and subsequent realized volatility becomes unfavorable during rising extreme fear. These results are consistent with the possibility that premium income is compensation for adverse exposure rather than a free improvement in portfolio performance.
+
+Leveraged-ETF alternatives and LEAPS were examined separately in the repository. They should be reported as exploratory work or appendix material, not combined with the integrated headline figures. The important scientific point is that a failed or inconclusive alternative constrains the design space. It can explain why the integrated experiment concentrates on the simpler protective overlay rather than choosing the most elaborate structure after observing outcomes.
+
+\section{Integrated Strategy and Factorial Ablation}\label{sec:integration}
+\subsection{Common-engine design}
+The integrated research evaluates three independently selectable experimental switches relative to corrected v2. The allocation switch (A) bundles the higher equity target, a Nasdaq-heavy core, event-based basket resetting and reserve-scaled sizing. The VIX switch (V) changes only the core accumulation gate. The put switch (P) introduces the modeled protective overlay on the unguarded core. The eight possible combinations form a complete $2^3$ factorial experiment. A common initial account, daily panel, price conventions and cost assumptions are retained across cells; when a hedge is enabled, central, pessimistic and flat-term pricing scenarios are evaluated separately \citep{integration}.
+
+The value of the factorial design is that a component can be measured in the presence or absence of the others. This avoids an overly simple sequential narrative in which the last change receives credit for everything that happened earlier. Nevertheless, an allocation switch that bundles several mechanisms cannot identify their individual effects. The unit of attribution is the experimental switch, not a pure economic parameter.
+\subsection{Full-window results}
+\begin{table}[htbp]\centering
+\caption{Eight-cell local factorial experiment, February 2007--September 2026.}\label{tab:ablation}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+Configuration & Sharpe & CAGR & Max DD & Tranches\\\midrule
+Corrected v2 &0.707&11.78\%&$-38.79\%$&24\\
+V &0.724&12.21\%&$-38.55\%$&16\\
+A &0.746&13.29\%&$-38.09\%$&24\\
+A + V &0.760&13.50\%&$-38.03\%$&16\\
+P &0.815&10.33\%&$-24.72\%$&24\\
+V + P &0.833&10.74\%&$-24.18\%$&16\\
+A + P &0.849&11.80\%&$-23.99\%$&24\\
+A + V + P &\textbf{0.868}&11.99\%&$-23.66\%$&16\\\bottomrule
+\end{tabularx}
+\snote{Integration README, \texttt{integration/results/ablation.csv}, and integration report \citep{integration,report}. Central modeled option prices; initial NAV \$1 million.}
+\end{table}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xbar,bar width=10pt,xmin=0,xmax=.98,xlabel={Annualized Sharpe},symbolic y coords={v2,V,A,A+V,P,V+P,A+P,A+V+P},ytick=data,nodes near coords,nodes near coords style={font=\scriptsize},height=7cm,width=.84\linewidth]
+\addplot[fill=navy!65,draw=navy,bar shift=0pt] coordinates {(.707,v2)(.724,V)(.746,A)(.760,A+V)};
+\addplot[fill=teal!80,draw=teal,bar shift=0pt] coordinates {(.815,P)(.833,V+P)(.849,A+P)(.868,A+V+P)};
+\end{axis}
+\end{tikzpicture}
+\caption{Sharpe ratios across the eight integrated configurations. Teal identifies cells containing the put. Results use central modeled prices.}\label{fig:ablation}
+\end{figure}
+The full integrated configuration increases modeled Sharpe by approximately 0.161, improves CAGR by 0.21 percentage points, and reduces maximum drawdown magnitude by 15.13 percentage points relative to corrected v2. The put alone reduces maximum drawdown by 14.07 percentage points but lowers CAGR by 1.45 points. Adding the allocation and VIX changes to the hedge recovers much of this cost in the central simulation. Under the three pricing surfaces, the integrated full-period Sharpe ranges from 0.827 to 0.868. The range is a sensitivity envelope over specified assumptions, not an uncertainty interval.
+
+\subsection{Descriptive attribution and interaction}
+Let $S(a,v,p)$ denote the annualized Sharpe for a factorial cell with binary switches $a,v,p\in\{0,1\}$. The average marginal effect of A, for example, is
+\begin{equation}
+ \Delta_A=\frac{1}{4}\sum_{v=0}^1\sum_{p=0}^1\bigl[S(1,v,p)-S(0,v,p)\bigr].
+\end{equation}
+Using the rounded values in Table~\ref{tab:ablation}, the calculated effects are $\Delta_A=0.036$, $\Delta_V=0.017$, and $\Delta_P=0.107$. The put contributes most of the descriptive Sharpe difference averaged over other switch settings. These arithmetic contrasts do not establish significance, and the underlying strategies all experience the same market realizations.
+\begin{table}[htbp]\centering
+\caption{New arithmetic attribution from the rounded ablation results.}\label{tab:effects}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Average marginal effect & $\Delta$ Sharpe & $\Delta$ CAGR (pp) & $\Delta$ MDD (pp)\\\midrule
+A: allocation bundle &+0.0360&+1.38&+0.62\\
+V: entry gate &+0.0170&+0.31&+0.29\\
+P: protective put &+0.1070&$-1.48$&+14.23\\\bottomrule
+\end{tabularx}
+\snote{Author calculations from Table~\ref{tab:ablation}; positive change in signed MDD means a shallower loss. Values are descriptive.}
+\end{table}
+An interaction contrast can be defined as the difference between the marginal effect of one switch when another switch is on and when it is off. For example, averaging over V, the effect of A on Sharpe is $[(0.746-0.707)+(0.760-0.724)]/2=0.0375$ without P and $[(0.849-0.815)+(0.868-0.833)]/2=0.0345$ with P. Their difference is $-0.0030$. On the Sharpe scale, this rounded estimate does not suggest a large positive allocation--put interaction in the full window. On CAGR or drawdown scales, the interpretation may differ because both metrics are nonlinear functions of the return path. A more rigorous analysis would bootstrap the complete factorial contrasts using synchronized return blocks and report the resulting intervals, without treating each historical configuration as an independent sample.
+
+\subsection{Subperiod and initialization sensitivity}
+The integrated report provides two distinct 2020--2026 comparisons. The continuous slice starts at the December 31, 2019 closing NAV of a portfolio initialized in 2007. The fresh-start comparison initializes a new account on January 2, 2020 with historical observations retained only for indicator warm-up. These definitions differ economically: cash, positions and hedge exposure carried forward may change subsequent decisions even if the same signal sequence is observed.
+\begin{table}[htbp]\centering
+\caption{Continuous 2020--2026 slice of the eight integrated portfolios.}\label{tab:2020}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Configuration & Sharpe & CAGR & Max DD\\\midrule
+Corrected v2&0.777&16.79\%&$-26.72\%$\\
+V&0.811&17.45\%&$-26.69\%$\\
+A&0.799&18.32\%&$-28.81\%$\\
+A + V&0.825&18.60\%&$-28.37\%$\\
+P&0.948&15.83\%&$-17.34\%$\\
+V + P&0.973&16.72\%&$-18.12\%$\\
+A + P&0.971&17.46\%&$-19.00\%$\\
+A + V + P&0.998&17.88\%&$-19.04\%$\\\bottomrule
+\end{tabularx}
+\snote{Integration README \citep{integration}. Continuous accounts carry holdings and cash from 2007; central modeled prices.}
+\end{table}
+\begin{table}[htbp]\centering
+\caption{Fresh-start replay, January 2020--September 2026.}\label{tab:fresh}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Configuration & Sharpe & CAGR & Max DD\\\midrule
+Corrected v2&0.863&17.23\%&$-23.85\%$\\
+P&0.991&16.31\%&$-18.65\%$\\
+A + V&0.880&18.54\%&$-25.55\%$\\
+A + V + P&1.021&17.87\%&$-19.41\%$\\\bottomrule
+\end{tabularx}
+\snote{Documented fresh-start replay \citep{integration}. New \$1 million accounts; central modeled prices.}
+\end{table}
+In the continuous slice, adding the put to A+V lowers drawdown magnitude by 9.33 points and sacrifices 0.72 points of CAGR. In calendar year 2022, the loss narrows from 25.79\% to 16.69\%. This is a clear illustration of the insurance trade-off: protection can be concentrated in a small number of adverse environments while imposing a recurring cost in other periods. In the fresh-start experiment, the integrated Sharpe of 1.021 becomes 1.012 under pessimistic pricing and 0.995 under the flatter term structure. All three results are close to the original research target, but that target is not a statistical decision criterion. The historical dates have influenced model development, and the full-period result remains below one. A later end-date check (repository folder \texttt{end\_date\_oct7/}) shows how much the window matters in the other direction: stopping at the October 2026 QQQ peak, before a 13.9\% decline through December 4, raises every 2020-start Sharpe ratio by about 0.11 while leaving rankings unchanged. That end date was chosen after the fall and is reported only as a sensitivity.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,ybar,bar width=10pt,ymin=0,ymax=1.18,ylabel={Sharpe},symbolic x coords={Full,To 2019,From 2012,From 2020,Fresh 2020},xtick=data,x tick label style={font=\scriptsize,rotate=12,anchor=east},legend style={at={(.5,1.11)},anchor=south,legend columns=2},height=5.8cm]
+\addplot[fill=navy!65,draw=navy] coordinates {(Full,.707)(To 2019,.674)(From 2012,.887)(From 2020,.777)(Fresh 2020,.863)};\addlegendentry{Corrected v2}
+\addplot[fill=teal!75,draw=teal] coordinates {(Full,.868)(To 2019,.794)(From 2012,1.027)(From 2020,.998)(Fresh 2020,1.021)};\addlegendentry{Integrated}
+\addplot[gold,dashed,sharp plot,update limits=false,forget plot] coordinates {(Full,1)(Fresh 2020,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{Comparison across historical evaluation windows. ``From 2012'' and ``From 2020'' are continuous slices, not fresh accounts. The dashed line marks the original research objective of Sharpe one.}\label{fig:windows}
+\end{figure}
+
+\section{Parameter Rationale: Economic Targets Before Backtest Optima}\label{sec:rationale}
+\subsection{Why a backtest optimum is not an explanation}
+A parameter justified only because it produced the highest historical Sharpe ratio inherits every weakness discussed in Section~\ref{sec:robustness}: the choice is conditioned on a handful of crises, and a neighbouring value may have done equally well for no economic reason. Following feedback from the course instructor, this section reverses the order of reasoning. For each rule we state (i) the job it performs in the portfolio, (ii) an anchor that is not the strategy's own Sharpe ratio---the depth and duration of historical declines, the volatility implied by option markets, a risk-aversion level, or the cost of an alternative way to reduce risk---(iii) the value the anchor implies, and only then (iv) the backtest in the neighbourhood of that value. A parameter is acceptable when it lies on a plateau: nearby values perform about the same, so the decision does not rest on a knife-edge optimum. Table~\ref{tab:card} summarizes the outcome; the subsections give the arithmetic. All numbers in this section were computed for this revision (\texttt{rationale/} in the repository) on the version-2 panel with the rebuilt SPY total return (Section~\ref{sec:spyfix}), except the option trials, which reuse the registered put-study runs on the original panel.
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{Parameter card: each rule's job, its intuitive anchor and the backtest check.}\label{tab:card}
+\begin{tabularx}{\linewidth}{@{}p{.17\linewidth}p{.17\linewidth}Y p{.24\linewidth}@{}}\toprule
+Parameter (value) & Job & Anchor and implied value & Backtest neighbourhood\\\midrule
+Stock share (70\%; 80\% integrated) & Earn the equity premium & Merton share $\lambda/(\gamma\sigma^2)$ with $\lambda=5\%$, $\sigma=20.4\%$: 70\% $\Leftrightarrow\gamma=1.7$; 80\% $\Leftrightarrow\gamma=1.5$ & Sharpe 0.678--0.744 for targets 60--90\%; reserve empty on 404--1,166 days\\
+Reserve (30\%) $=4\times7.5\%$ & Buy a typical bear market to its bottom & Four 8\% rungs from the median first-fear drawdown ($-9.9\%$) reach $-29.9\%$; median QQQ bear $-28.6\%$; 23 of 24 declines needed $\le4$ rungs & 25 ladder designs: Sharpe 0.687--0.721 (one s.e.\ $\approx0.25$)\\
+Rung spacing (8\%) & Do not buy the same panic twice & One-month $1\sigma$ move $=\mathrm{VXN}/\sqrt{12}$: 9.5\% in fear, 5.2\% in calm; 4 rungs $\approx$ 4 crisis months $\approx$ median 80-session descent & Same grid\\
+VIX gate ($\ge24$, easing) & Buy blood, not knives & VIX 24 is the 79th percentile since 1990 ($\pm6.9\%$ a month); easing halves the 63-session 10th-percentile loss & $+0.017$ Sharpe, not significant\\
+Put maturity (12 m) & Stay insured until the bottom & Each roll resets the deductible; the decisive bears took 216 and 267 sessions to bottom & MaxDD $-38.8\%$ (3 m), $-27.6\%$ (6 m), $-24.7\%$ (12 m)\\
+Put strike (85\%) & Insure the tail, self-insure corrections & Deductible $\approx$ 80th-percentile correction (15.7\%); raise the strike only while cheaper than T-bills at removing drawdown: 85--90\% & Sharpe 0.789--0.815 for 80--95\%\\
+Put timing (calm only) & Buy insurance before the fire & 12-month 85\% put: 3.6\% of covered dollars a year at calm VXN (18) vs 4.4\% in fear (33) & 0.805 vs 0.790 if always eligible\\
+QLD cap (30\%; 15\% suggested) & Refill exposure, not add to it & Keep peak gross exposure about one tranche above fully invested & 15\%: 0.704 Sharpe, peak 114\%; 30\%: 0.709, peak 125\%\\\bottomrule
+\end{tabularx}
+\snote{Author calculations, \texttt{rationale/results/headline.json}, \texttt{plateau\_checks.csv} and the put study's registered trials \citep{putext}. Sharpe ranges are full-window (Feb.\ 2007--Sep.\ 2026) backtests.}
+\end{table}
+
+\subsection{Capital budget: how much in stocks and how much in reserve}
+\paragraph{Stock share.} For an investor with constant relative risk aversion $\gamma$ facing an equity premium $\lambda$ and volatility $\sigma$, Merton's continuous-time solution holds the constant share \citep{merton1969}
+\begin{equation}
+ w^*=\frac{\lambda}{\gamma\,\sigma^2}.
+\end{equation}
+The 50/50 QQQ/SPY core had 20.4\% annualized volatility from 2007 to 2026. Long-run estimates of the US equity premium range from roughly 3--4\% (fundamental estimates) to 6\% (historical averages) \citep{mehra1985,famafrench2002}; with $\lambda=5\%$, a 70\% target corresponds to $\gamma\approx1.7$ and an 80\% target to $\gamma\approx1.5$. The stock share is therefore a statement about the intended investor's risk aversion, not a fitted parameter. The backtest is consistent with that reading: raising the target from 60\% to 90\% raises Sharpe monotonically from 0.678 to 0.744 while maximum drawdown stays between $-39.0\%$ and $-40.0\%$, because the trend guard rather than the reserve controls the worst episode. The cost appears elsewhere: the spendable reserve is below 1\% of NAV on 404 days at a 60\% target, 608 days at 80\% and 1,166 days at 90\%. Above roughly 80\% the contrarian ladder stops having ammunition, which is a design limit independent of the Sharpe ranking.
+
+\paragraph{Reserve and tranche size.} The reserve exists to buy a typical bear market all the way down. Let $d_1$ be the drawdown from the one-year high on the first day the fear percentile reaches 0.80, and let each subsequent rung require a price $s=0.92$ times the last fill. The $n$-th rung is reached at a drawdown
+\begin{equation}
+ D_n = 1-(1-d_1)\,s^{\,n-1}.
+\end{equation}
+Across QQQ declines of at least 10\% since 2001, the median $d_1$ is 9.9\%, so four rungs reach $D_4=29.9\%$. The five bear markets in Table~\ref{tab:bears} bottomed at a median of 28.6\%. Four rungs are thus sized for the median bear market; only 2008 would have needed more (eight). Dividing a 30\% reserve into four rungs gives the 7.5\% tranche. The same logic links the parameters: a higher stock share leaves a smaller reserve, which supports fewer rungs at the same tranche size, so the equity target and the tranche size cannot be chosen independently.
+\begin{table}[htbp]\centering
+\caption{QQQ bear markets since 2001, measured from the trailing one-year high.}\label{tab:bears}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+One-year high & Depth & Sessions to trough & Drawdown at first fear day & Rungs needed\\\midrule
+Oct.\ 31, 2007 & $-51.2\%$ & 267 & $-11.4\%$ & 8\\
+Aug.\ 29, 2018 & $-22.8\%$ & 80 & $-7.9\%$ & 3\\
+Feb.\ 19, 2020 & $-28.6\%$ & 18 & $-9.1\%$ & 3\\
+Dec.\ 27, 2021 & $-35.1\%$ & 216 & $-10.3\%$ & 4\\
+Feb.\ 19, 2025 & $-22.8\%$ & 34 & $-9.5\%$ & 2\\\bottomrule
+\end{tabular}
+\snote{\texttt{rationale/results/drawdown\_anatomy.csv}. Rung counts use the price condition only; the live rule also requires the fear percentile and a ten-session gap.}
+\end{table}
+
+\paragraph{Rung spacing.} A rung should be far enough below the last fill that two purchases are not reactions to the same burst of noise. Option markets provide the natural yardstick: a volatility index quoted in annual points implies a one-standard-deviation monthly move of $\mathrm{VXN}/\sqrt{12}$. On fear days (percentile $\ge0.80$, 2008--2026) the median VXN was 33.0, a 9.5\% monthly move; on calm days it was 18.0, a 5.2\% move. An 8\% spacing is close to one crisis month, so four rungs spread purchases over roughly four months---the median time from the one-year high to the trough of the bear markets in Table~\ref{tab:bears} is 80 sessions. Figure~\ref{fig:ladderplateau} shows the backtest across 25 ladder designs: spacing from 4\% to 12\% and tranche size from 5\% to 15\% of NAV produce Sharpe ratios between 0.687 and 0.721, a range far inside one standard error of a 19.6-year Sharpe estimate ($\approx0.25$). Smaller tranches are marginally better, which is consistent with Section~\ref{sec:merton}: contrarian purchases add return but also variance.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xlabel={Rung spacing: price below last fill (\%)},ylabel={Sharpe, 2007--2026},xmin=3,xmax=13,ymin=.68,ymax=.73,legend style={at={(.5,1.04)},anchor=south,legend columns=4},height=5.6cm,x dir=reverse]
+\addplot[navy,mark=*,thick] coordinates {(12,.715)(10,.721)(8,.719)(6,.720)(4,.711)};\addlegendentry{5\% tranche}
+\addplot[teal,mark=square*,thick] coordinates {(12,.710)(10,.717)(8,.709)(6,.706)(4,.696)};\addlegendentry{7.5\% (v2)}
+\addplot[gold,mark=triangle*,thick] coordinates {(12,.701)(10,.703)(8,.700)(6,.705)(4,.695)};\addlegendentry{10\%}
+\addplot[muted,mark=diamond*,thick] coordinates {(12,.694)(10,.692)(8,.690)(6,.696)(4,.687)};\addlegendentry{15\%}
+\end{axis}
+\end{tikzpicture}
+\caption{Ladder plateau. Corrected v2 with a 30\% reserve, varying only rung spacing and tranche size. The full range (0.034) is small relative to the sampling error of a Sharpe ratio. Source: \texttt{rationale/results/plateau\_checks.csv}.}\label{fig:ladderplateau}
+\end{figure}
+
+\subsection{Entry gate: what VIX 24 means}
+VIX 24 is not an arbitrary round number. It is the 79th percentile of daily VIX closes since 1990 (median 17.6), and it implies a $\pm6.9\%$ one-standard-deviation monthly move, compared with about 5\% on a typical day. The easing condition operationalizes the project's title. Table~\ref{tab:vixease} splits QQQ outcomes after VIX $\ge24$ by whether VIX is still above or already below its level 20 sessions earlier. Average returns are similar; the left tail is not. The 10th-percentile 63-session return is $-16.8\%$ while fear is still rising and $-8.5\%$ once it eases. The gate is therefore a tail-risk rule---avoid buying while the knife is falling---rather than a return-maximizing rule, which is consistent with its small and statistically insignificant Sharpe contribution in the integrated study.
+\begin{table}[htbp]\centering
+\caption{QQQ forward returns after VIX $\ge24$, rising versus easing, 1999--2026.}\label{tab:vixease}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Condition & Days & Mean 21 & 10th pct.\ 21 & Mean 63 & 10th pct.\ 63\\\midrule
+All days & 6,827 & 1.1\% & $-7.1\%$ & 3.3\% & $-11.0\%$\\
+VIX $\ge24$, rising & 988 & 2.1\% & $-11.6\%$ & 5.7\% & $-16.8\%$\\
+VIX $\ge24$, easing & 583 & 3.3\% & $-6.0\%$ & 7.8\% & $-8.5\%$\\\bottomrule
+\end{tabular}
+\snote{\texttt{rationale/results/vix\_rising\_vs\_easing.csv}. Overlapping windows; days are not independent observations.}
+\end{table}
+
+\subsection{Insurance: which put, at what strike, and when}
+\paragraph{Maturity.} A rolled put protects against losses within each holding period, not against the cumulative decline: every roll resets the strike to a fixed fraction of the then-current price. A three-month 85\% put rolled every two months pays only if the index falls more than 15\% within a single window, which slow bear markets rarely do. The two bear markets that determine the maximum drawdown took 267 (2008) and 216 (2022) sessions to bottom. Protection that should cover them must therefore last about a year. The registered trials agree: at an 85\% strike, maximum drawdown is $-38.8\%$ with three-month puts (no improvement over the unhedged $-38.8\%$), $-27.6\%$ with six-month, $-24.7\%$ with twelve-month and $-24.2\%$ with eighteen-month puts. Beyond a year, extra maturity buys little.
+
+\paragraph{Strike as a deductible.} The strike plays the role of an insurance deductible. Corrections that the ladder is designed to buy should not be insured; bear markets that exhaust the ladder should be. Among the 19 QQQ declines of 10--20\% since 2001, the 80th-percentile depth was 15.7\%. A strike near 85\% therefore leaves ordinary corrections to the ladder and pays in bear markets.
+
+\paragraph{A stopping rule: insure only while insurance is cheaper than cash.} Drawdown can always be reduced by holding fewer equities. The vol-matched blend of corrected v2 and T-bills in Section~\ref{sec:options} gives up 2.83 points of CAGR to remove 10.38 points of maximum drawdown, a price of 0.272 points of CAGR per point of drawdown. Define the marginal price of moving the put strike from $K$ to $K'$ as
+\begin{equation}
+ \pi(K\to K')=\frac{\mathrm{CAGR}(K)-\mathrm{CAGR}(K')}{\mathrm{MDD}(K')-\mathrm{MDD}(K)}.
+\end{equation}
+A rational buyer raises the strike while $\pi$ is below the cash price and stops when the next step costs more than simply holding T-bills. Each five-point strike step removes a remarkably stable 2.0--2.2 points of drawdown, but the cost of that step rises with the strike (Figure~\ref{fig:pricedd}). Under all three pricing surfaces the first step that is more expensive than cash is 90\%$\to$95\%. The rule therefore selects a 12-month strike between 85\% and 90\%, without reference to which strike had the highest Sharpe. Because historical asks were a median 25--31\% above the central model (Section~\ref{sec:qc}), the cheaper end, 85\%, is the prudent choice; it is also the value used in the integrated study. The historical-quote runs in Section~\ref{sec:qcfull} confirm the direction: on real prices 90\% is clearly too expensive, 80\% has the best Sharpe, and the 80\%$\to$85\% step is still cheaper than cash at removing drawdown.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,ybar,bar width=8pt,ymin=0,ymax=.42,ylabel={CAGR lost per 1 pp of MDD removed},xlabel={12-month strike raised from \ldots\ to \ldots\ (\% of spot)},symbolic x coords={70--75,75--80,80--85,85--90,90--95,95--100},xtick=data,legend style={at={(.02,.98)},anchor=north west},height=5.8cm]
+\addplot[fill=navy!70,draw=navy] coordinates {(70--75,.175)(75--80,.005)(80--85,.161)(85--90,.252)(90--95,.335)(95--100,.376)};\addlegendentry{Central prices}
+\addplot[fill=gold!75,draw=gold] coordinates {(70--75,.175)(75--80,.001)(80--85,.139)(85--90,.208)(90--95,.287)(95--100,.291)};\addlegendentry{Pessimistic prices}
+\addplot[teal,thick,sharp plot,update limits=false] coordinates {([normalized]-0.5,.272)([normalized]5.5,.272)};\addlegendentry{T-bills instead (0.272)}
+\end{axis}
+\end{tikzpicture}
+\caption{The price of drawdown. Bars give the marginal CAGR cost of each five-point strike increase per point of maximum drawdown removed; the line is the same price paid by holding T-bills. Insurance is worth adding while the bar is below the line. The near-zero 75--80 bar reflects path noise in a single history. Sources: registered put trials \citep{putext}, integration cash controls; \texttt{rationale/results/price\_of\_drawdown.csv}.}\label{fig:pricedd}
+\end{figure}
+
+\paragraph{What the insurance costs.} Expressed as rent, a 12-month 85\% put bought at a calm VXN of 18 and sold with four months left costs about 3.6\% of the covered dollars per year if the market does not move, or 4.8\% at the observed ask markup. Because the put covers only the unguarded core and the leveraged sleeve, the backtest's gross premium is 2.5\% of NAV per year and its net option profit and loss is $-1.5\%$ of NAV per year. The strike map in Table~\ref{tab:strikemap} makes the dial explicit: each five strike points cost up to 0.85 points of CAGR (one step costs almost nothing) and remove about two points of drawdown, while Sharpe stays between 0.79 and 0.82 for strikes from 80\% to 100\%. A stricter budget---for example, spending no more than half of a 5\% equity premium on the covered dollars---would point to a 78--80\% strike, which also lies on the plateau. The strike is thus a risk-preference choice within a flat region, and the price-of-drawdown rule supplies the principled upper limit.
+\begin{table}[htbp]\centering
+\caption{Twelve-month put strike map, February 2007--September 2026, central model prices, \$1 million.}\label{tab:strikemap}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Strike & Sharpe & CAGR & Max DD & Gross premium (\% NAV/yr)\\\midrule
+None (corrected v2) & 0.707 & 11.78\% & $-38.79\%$ & 0.0\\
+70\% & 0.755 & 10.95\% & $-30.93\%$ & 0.9\\
+80\% & 0.789 & 10.57\% & $-26.83\%$ & 1.8\\
+85\% & 0.805 & 10.24\% & $-24.73\%$ & 2.5\\
+90\% & 0.815 & 9.71\% & $-22.65\%$ & 3.4\\
+95\% & 0.815 & 9.00\% & $-20.52\%$ & 4.7\\
+100\% & 0.801 & 8.15\% & $-18.27\%$ & 6.2\\\bottomrule
+\end{tabular}
+\snote{Registered put trials \citep{putext}; original data panel. Model prices are below observed asks.}
+\end{table}
+
+\paragraph{When to buy.} The hedge is bought only when the fear percentile is at or below its median. The term structure mutes the effect---the same 12-month put costs about 4.4\% of covered dollars a year at a fear-day VXN of 33 against 3.6\% at 18---but spreads also widen in stress, and the registered ``always eligible'' variant lowered Sharpe from 0.805 to 0.790. Buying insurance before the fire is the intuitive rule; the data say the saving is real but modest.
+
+\subsection{Leverage budget}
+The leveraged sleeve was introduced to restore market exposure that the reserve gives up, not to run the portfolio above full investment for long. The cap can be read directly as a ceiling on peak gross exposure. With the 30\% cap, peak Nasdaq-equivalent exposure reaches 125\% of NAV; a 15\% cap limits it to 114\%, about one tranche above fully invested. The cost is small: Sharpe 0.704 versus 0.709 and CAGR 12.0\% versus 12.2\%. Removing the sleeve entirely gives 0.699 and 11.5\%. We therefore suggest a 15\% cap as the principled setting, with the understanding that the backtest cannot distinguish it from the current 30\%.
+
+\subsection{Is buying in fear mean--variance optimal?}\label{sec:merton}
+The Merton rule also tests the project's central intuition. If the investment opportunity improves in fear, the optimal share should rise by the factor $(\mu_{\text{fear}}/\sigma^2_{\text{fear}})/(\mu/\sigma^2)$. Table~\ref{tab:mertonfear} estimates this ratio from forward excess returns and forward realized variance of the 50/50 core, grouped by the fear percentile.
+\begin{table}[htbp]\centering
+\caption{Forward mean excess return and volatility of the 50/50 core by fear state, 2008--2026.}\label{tab:mertonfear}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+& \multicolumn{3}{c}{Next 63 sessions} & \multicolumn{3}{c}{Next 252 sessions}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Fear percentile & $\mu$ & $\sigma$ & Merton multiple & $\mu$ & $\sigma$ & Merton multiple\\\midrule
+Calm ($\le0.5$) & 12.5\% & 17.2\% & 1.26 & 14.6\% & 18.4\% & 1.20\\
+Middle (0.5--0.8) & 20.1\% & 20.9\% & 1.37 & 15.9\% & 21.4\% & 0.96\\
+Fear (0.8--0.9) & 12.6\% & 29.6\% & 0.43 & 14.0\% & 25.7\% & 0.59\\
+Extreme ($\ge0.9$) & 13.6\% & 35.5\% & 0.32 & 16.6\% & 28.0\% & 0.59\\\bottomrule
+\end{tabular}
+\snote{\texttt{rationale/results/merton\_by\_fear.csv}. Annualized; overlapping windows; the fear buckets contain 14--25 separate episodes.}
+\end{table}
+Expected returns do rise in extreme fear (16.6\% versus 14.6\% over the following year), but variance rises far more, so the Merton multiple falls to about 0.6 at a one-year horizon and about 0.3 at three months. In mean--variance terms, fear is a reason to hold less equity, not more. This is the mechanism documented for volatility-managed portfolios \citep{moreira2017}, and it clarifies the roles of the components. The fear tranches buy units at lower prices and lift long-run CAGR, but they are not the source of the Sharpe improvement; they should remain small and capped by the reserve. The trend guard and the protective put reduce exposure to the high-variance states, and they are where the risk-adjusted gain comes from. This reading agrees with the factorial attribution in Table~\ref{tab:effects}, where the put contributes most of the Sharpe change and allocation and timing contribute mainly to growth.
+
+\subsection{Implications and a rule for selling puts}
+The rationale leaves most current values unchanged and gives each a reason that does not depend on its backtest rank: 70--80\% equity for moderate risk aversion; a reserve of four rungs sized to the median bear market; 8\% spacing equal to about one crisis month; a VIX gate that avoids the rising-fear tail; and a 12-month, 85\% protective put justified by bear-market duration, the size of ordinary corrections and the cost of the cash alternative. It suggests one change, a 15\% leverage cap.
+
+The same logic gives a principled design for writing puts, should that strategy be revisited. A cash-secured put written on reserve cash is a paid limit order. Its strike should be the next rung, 92\% of the last fill or of the current price; its notional should be one tranche; and its maturity should be about one month, the time in which a crisis typically moves one rung. Earlier tests of put writing on the reserve changed Sharpe by only 0.00--0.02 with intervals that crossed zero \citep{project}, so this rule is stated as a specification for future testing rather than a claimed improvement.
+
+\validationnote{The anchors in this section use the same history as the backtests. What changes is the order of reasoning---economic target first, backtest second---not the independence of the evidence. Option values remain model-based, and the equity premium is an assumption: a range of 4--6\% moves the Merton share by about $\pm20\%$.}
+
+\section{QuantConnect Execution Validation}\label{sec:qc}
+\subsection{Why a second simulation environment matters}
+A local research engine is convenient for parameter studies and internal attribution, but its simplified costs, valuation model and return inputs may hide implementation effects. The QuantConnect implementation uses LEAN, which provides a separate execution model, historical market data and order events. A successful run in the second environment is not itself a replication: timing conventions, adjusted versus raw equity prices, cash treatment and fee definitions can differ. Therefore, the project distinguishes same-data harness agreement from cloud simulation agreement \citep{qc}.
+\begin{table}[htbp]\centering
+\caption{Local and cloud simulation conventions.}\label{tab:engines}
+\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}Y Y@{}}\toprule
+Component & Local & QuantConnect cloud\\\midrule
+Equity fills & Next close & Next open\\
+Leveraged exposure & Synthetic QLD path & Actual QLD data\\
+Reserve & Approximate T-bill returns & BIL or cash depending on run\\
+Option marks & Modeled midpoint & Historical-market-based LEAN mark\\
+Option executions & Modeled bid/ask & Simulated fills at historical quotes\\
+Expiry & Modeled settlement & Attempted closing before expiry\\\bottomrule
+\end{tabularx}
+\snote{QuantConnect integration notes \citep{qc}; historical option data documentation \citep{qcdata}.}
+\end{table}
+The same-data local harness reports daily NAV-return correlation above 0.999. This is evidence of close agreement under controlled inputs; it does not establish that the historical cloud run has identical returns. In the cloud run, VIX was delivered one hour after QQQ and VXN. A synchronization change requires matching session dates, while an opening-order change prevents a sleeve reset before initial orders finish. Five of six audited composite dates agree within one percentile point, but the September 11, 2026 date differs by 4.47 points, corresponding to differing VXN observations. The discrepancy must be investigated before claiming complete signal parity.
+
+\subsection{Unhedged cloud runs}
+Four recorded LEAN 2.5.0.0.18290 cloud simulations cover January 3, 2012 to September 11, 2026. They use adjusted equity prices, BIL reserves and the same starting capital and brokerage model. Table~\ref{tab:cloud} lists the platform-reported statistics. These runs support the relative unhedged comparison, but they cannot be used as the controls for raw-price cash-reserve hedged runs without harmonizing settings.
+\begin{table}[htbp]\centering
+\caption{Unhedged QuantConnect simulations on adjusted prices and BIL.}\label{tab:cloud}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+Configuration & Sharpe & CAGR & Max DD & End NAV\\\midrule
+Corrected v2&0.677&14.132\%&$-28.6\%$&\$6.98M\\
+V&0.684&13.836\%&$-28.5\%$&\$6.72M\\
+A&0.714&15.648\%&$-30.1\%$&\$8.48M\\
+A + V&0.717&15.314\%&$-29.7\%$&\$8.12M\\\bottomrule
+\end{tabularx}
+\snote{QuantConnect integration notes \citep{qc}. These metrics use platform conventions.}
+\end{table}
+The allocation and VIX configurations have higher platform-reported Sharpe than corrected v2, but their return and drawdown rankings differ from the local simulation. For instance, the VIX-only cloud run has a lower CAGR than the cloud baseline. Different start dates, actual ETF returns, timing and reserve returns can explain some of these discrepancies; a complete daily reconciliation is needed to attribute them. The fact that the ranking changes is a useful warning against relying on a single engine.
+
+\subsection{Matched stress-window tests}
+Two documented short-window pairs share raw prices and cash-reserve assumptions within each pair. Their purpose is to assess whether historical quote-based simulations show the same direction of protection as the local model during selected declines, and to exercise the accounting of premiums and option proceeds.
+\begin{table}[htbp]\centering
+\caption{Matched raw-price, cash-reserve stress simulations.}\label{tab:stress}
+\begin{tabularx}{\linewidth}{@{}Ylrr@{}}\toprule
+Window & Configuration & Return & Max DD\\\midrule
+Dec. 23, 2019--Apr. 1, 2020 & Equity only &$-10.48\%$&$-21.5\%$\\
+& Hold put &$-8.14\%$&$-17.9\%$\\\addlinespace
+Nov. 1, 2021--Mar. 31, 2022 & Equity only &$-6.72\%$&$-14.5\%$\\
+& Hold put &$-6.79\%$&$-12.9\%$\\\bottomrule
+\end{tabularx}
+\snote{QuantConnect integration notes \citep{qc}. Starting capital \$1 million; fills are simulated, not live trades.}
+\end{table}
+The 2020 test reduces drawdown magnitude by 3.6 percentage points and improves window return by 2.34 points. The 2021--2022 comparison reduces drawdown by 1.6 points but slightly worsens the window return by 0.07 points. Together these observations demonstrate why the cost of insurance must be evaluated across all periods, not only the worst decline. A short stress window may favor a hedge even when the net cost over a full business cycle is large.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,ybar,bar width=19pt,ymin=0,ymax=26,ylabel={Maximum drawdown magnitude (\%)},symbolic x coords={2020,2021--2022},xtick=data,legend style={at={(.5,1.1)},anchor=south,legend columns=2},nodes near coords,nodes near coords style={font=\small},width=.82\linewidth,height=5.3cm]
+\addplot[fill=navy!65,draw=navy] coordinates {(2020,21.5)(2021--2022,14.5)};\addlegendentry{Equity only}
+\addplot[fill=teal!75,draw=teal] coordinates {(2020,17.9)(2021--2022,12.9)};\addlegendentry{Hold put}
+\end{axis}
+\end{tikzpicture}
+\caption{Historical-quote simulated drawdown reductions in two matched stress windows. The comparisons are short, retrospectively selected samples.}\label{fig:stress}
+\end{figure}
+
+\subsection{Historical option-quote audit}
+The integration notes describe 84 completed simulated fills across two hedged runs, spanning January 5, 2012 to April 14, 2026. The central model ask is evaluated for the same observed strike and expiry, using the underlying spot at the quote minute and a previous VXN observation. For an audited buy with historical ask $A^{\rm hist}_i$ and modeled ask $A^{\rm model}_i$, define the relative gap
+\begin{equation}
+ g_i=100\left(\frac{A^{\rm hist}_i}{A^{\rm model}_i}-1\right).
+\end{equation}
+The audit reports that all 44 purchases have positive gaps. The all-period median is 25.4\%, with a range of 2.2--56.6\%. Among the 16 purchases since 2020, the median is 31.2\%. All completed simulated purchases match the historical ask and all completed simulated sales match the historical bid, as documented in the audit. This supports the conclusion that the central model understates entry premiums on the observed sample. It does not establish the distribution of errors for all available contracts or dates.
+\begin{table}[htbp]\centering
+\caption{Historical option-price comparison from completed simulated fills.}\label{tab:quotes}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Sample & All audited fills & Buys above model & Median ask gap\\\midrule
+Full quote audit &84&44/44&+25.4\%\\
+Since 2020 &32&16/16&+31.2\%\\\bottomrule
+\end{tabularx}
+\snote{QuantConnect integration notes \citep{qc}. Some records correspond to the same contract and date in both portfolios; the sample comprises completed simulated fills.}
+\end{table}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[researchaxis,xbar,bar width=20pt,xmin=0,xmax=42,xlabel={Median historical ask gap (\%)},symbolic y coords={All buys,Since 2020},ytick=data,nodes near coords,nodes near coords style={font=\small},width=.8\linewidth,height=4.1cm]
+\addplot[fill=gold!82,draw=gold] coordinates {(25.4,All buys)(31.2,Since 2020)};
+\end{axis}
+\end{tikzpicture}
+\caption{Historical ask premium above the central theoretical ask, by audited subset. The two samples overlap and the bars are not independent estimates.}\label{fig:quotes}
+\end{figure}
+The quote audit also reports median bid--ask spread divided by midpoint of 9.0\% for all fills and 7.0\% since 2020. The 2020 stress-window entry had an especially wide spread. Historical two-sided quotes are necessary for plausible simulations, but they do not guarantee that an order of the simulated size could have executed at the recorded price. Missing or stale quotes, quote size, order attempts that never filled, and daily marks on open positions are essential for assessing completeness and the net cost of insurance. A model could underestimate entry costs and also underestimate sale proceeds; purchase-side errors alone cannot determine the portfolio-level impact.
+
+\subsection{Full-window matched comparison on historical quotes}\label{sec:qcfull}
+The matched comparison was completed for this revision. Nine LEAN cloud backtests (engine 2.5.0.0.18319) run from January 3, 2012 to December 8, 2026 with \$1 million, raw equity prices and a cash reserve. Within each pair the only difference is the protective-put overlay (12-month, held, proceeds restricted to the hedge bucket), which trades against historical minute quotes. Two equity configurations are tested: corrected v2 and A+V. The put strike is varied from 75\% to 90\% to test the parameter rationale on real prices, and one run applies the 15\% leverage cap suggested in Section~\ref{sec:rationale}. A run with the 2020 stress-window settings reproduced the earlier ``hold put'' result exactly (\$918,635.68 end equity, 17.9\% drawdown), confirming the pipeline. Daily equity is taken from each backtest's equity chart and evaluated with the local performance definitions; the vol-matched T-bill blend holds the control at the weight $k$ that equates full-window volatility with the put run.
+\begin{table}[htbp]\centering\small
+\caption{Matched historical-quote simulations, January 2012--December 2026.}\label{tab:qcfull}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Run & Sharpe & CAGR & Max DD & Same-vol bills blend & $\Delta$Sharpe [5\%, 95\%]\\\midrule
+v2, no put & 0.949 & 13.18\% & $-26.4\%$ & & \\
+v2 + 80\% put & 0.957 & 11.79\% & $-22.8\%$ & 11.60\% / $-22.9\%$ & $+0.004$ [$-0.06$, $0.07$]\\
+v2 + 85\% put & 0.928 & 11.02\% & $-20.6\%$ & 11.16\% / $-21.9\%$ & $-0.025$ [$-0.13$, $0.07$]\\
+v2 + 85\% put, 15\% QLD cap & 0.925 & 10.90\% & $-20.6\%$ & 11.08\% / $-21.7\%$ & $-0.028$ [$-0.13$, $0.06$]\\\addlinespace
+A+V, no put & 0.982 & 14.08\% & $-27.8\%$ & & \\
+A+V + 75\% put & 0.988 & 12.81\% & $-26.9\%$ & 12.62\% / $-24.6\%$ & $+0.002$ [$-0.06$, $0.06$]\\
+A+V + 80\% put & 0.996 & 12.55\% & $-24.5\%$ & 12.28\% / $-23.9\%$ & $+0.009$ [$-0.09$, $0.11$]\\
+A+V + 85\% put & 0.955 & 11.92\% & $-22.3\%$ & 12.14\% / $-23.6\%$ & $-0.031$ [$-0.13$, $0.06$]\\
+A+V + 90\% put & 0.875 & 10.72\% & $-25.6\%$ & 11.87\% / $-23.0\%$ & $-0.110$ [$-0.27$, $0.00$]\\\bottomrule
+\end{tabular}
+\snote{\texttt{rationale/qc\_runs/results/}. Sharpe uses the panel T-bill series; paired 63-session block bootstrap, 5,000 draws. Platform-reported Sharpe values are lower (for example 0.623 for v2 and 0.584 for v2 with the 85\% put) because of different conventions.}
+\end{table}
+
+Four results follow. First, on historical quotes the put does not raise the full-window Sharpe ratio: the change is between $-0.03$ and $+0.01$ for strikes of 75--85\%, and every interval contains zero. The modeled improvement of about 0.10 is not reproduced in this window. Second, the put is roughly as efficient as holding fewer equities: at the same volatility, the 85\% put and the bills blend have nearly the same CAGR (11.0\% versus 11.2\% for v2), and the put leaves a slightly smaller drawdown. Measured by the price of drawdown in Section~\ref{sec:rationale}, the 85\% put cost 0.37--0.39 points of CAGR per point of drawdown removed against 0.44--0.46 for the bills blend, so it remains marginally cheaper than cash. Third, the benefit is concentrated in stress: the put lowers Sharpe in 2012--2019 (1.149 versus 1.279 for v2) and raises it modestly from 2020 ($+0.03$ to $+0.04$, not significant); it cut the 2022 loss from 23.6\% to 17.3\% for v2 and from 26.0\% to 20.1\% for A+V, but gave up 9.5 points in 2017. Fourth, the strike ranking agrees with the rationale once real prices are used. A 90\% strike is clearly too expensive: net option cash of $-\$1.06$ million versus $-\$0.74$ million at 85\%, a Sharpe loss of 0.11 and no drawdown benefit. The 80\% strike has the best Sharpe; moving from 80\% to 85\% costs 0.29 (A+V) to 0.35 (v2) points of CAGR per point of drawdown removed, still below the price of cash. The 15\% leverage cap changes Sharpe by $-0.003$ and CAGR by $-0.12$ points.
+
+Execution data are reported with the runs. About 2.9\% of held sessions lacked a two-sided quote, 26--59 limit orders were cancelled per run, and 68--85 hedge decisions never produced an order. Net option cash over the window was $-\$0.55$ to $-\$1.06$ million, before final open marks of \$19--45 thousand.
+\validationnote{The matched comparison covers 2012--2026 only; 2008 can be evaluated only with modeled prices. Daily equity is sampled from the platform chart (about 3\% of sessions missing), and the bills blend is calibrated with hindsight.}
+
+\section{Course Risk Limits and Required Test Windows}\label{sec:course}
+The course evaluates each strategy on fixed QuantConnect windows. Every run starts with \$10{,}000{,}000 and the same parameters, and is compared with SPY and with targets for Sharpe ratio, maximum drawdown, drawdown duration and daily volatility. The guide also requires a stop-loss, a drawdown limit, a daily-loss limit and a 99\% value-at-risk (VaR) limit to be coded into the algorithm. This section describes how those limits were added and how their thresholds were chosen using the in-sample window alone. It then reports the integrated configuration (A+V+P) in every required window and in the blind out-of-sample window, and examines why some windows miss their targets. All figures are local-engine simulations with central modeled put prices; the QuantConnect runs of the same windows are outstanding.
+
+\subsection{Limit design and implementation}
+Table~\ref{tab:risklimits} lists the four limits. They are implemented once, in a module shared by the QuantConnect algorithm and the local engine, so both apply the same arithmetic. Each limit is a run parameter that is off by default. With all of them off, both engines reproduce their earlier results exactly; corrected v2 still gives a Sharpe ratio of 0.707395.
+\begin{table}[htbp]\centering
+\caption{Risk limits required by the course, with the thresholds calibrated on 2015--2019.}\label{tab:risklimits}
+\begin{tabularx}{\linewidth}{@{}p{.15\linewidth}p{.13\linewidth}Y@{}}\toprule
+Limit & Calibrated & Rule\\\midrule
+Stop-loss & 15\% & Sell the QLD sleeve when it is 15\% below its cost, in addition to the 60\% take-profit and the 378-session time stop.\\
+Drawdown & 7\% & When NAV is 7\% below its high-water mark, sell the leverage sleeve and cut equity, net of the put's delta, to 60\%. Fear tranches and leverage purchases are suspended until the drawdown is back within 3.5\%.\\
+Daily loss & 2.5\% & A one-day loss of at least 2.5\% blocks every purchase planned at that close. Sales proceed.\\
+99\% VaR & 1.25\% & One-day historical VaR must stay at or below 1.25\% of equity. Above the limit, the risky sleeves are scaled down together to 90\% of the limit.\\\bottomrule
+\end{tabularx}
+\snote{\texttt{qc/risk\_limits.py}, \texttt{integration/RISK\_LIMITS.md}. The VaR lookback is 252 sessions.}
+\end{table}
+
+The VaR is a historical simulation on the current book. Let $w_t$ be the sleeve weights as fractions of NAV, with the put entered as its delta on QQQ, and let $r_{t-k}$ be the vector of daily ETF and bill returns. Then
+\begin{equation}
+ \mathrm{VaR}_t=-\,Q_{0.01}\bigl\{w_t^\top r_{t-k}: k=0,\dots,251\bigr\},
+\end{equation}
+where $Q_{0.01}$ is the empirical 1\% quantile. When $\mathrm{VaR}_t$ exceeds the limit $L$, the risky sleeves are multiplied by the largest $\kappa\in[0,1]$ that keeps the scaled book's VaR at or below $0.9L$. Purchases may use VaR room only up to $0.9L$. The band keeps a VaR that hovers near the limit from trading every day. Money a limit moves out of equity is recorded. It returns to the core basket in steps of at least 1\% of NAV once purchases are allowed and VaR has room. The drawdown is $D_t=V_t/\max_{u\le t}V_u-1$. The lock engages at $D_t\le-7\%$ and releases at $D_t>-3.5\%$.
+
+The limits are evaluated on every daily bar before any order. The drawdown lock, its cut and the daily-loss block come before the strategy's own rules. Restores and VaR cuts come after them and before orders are sent. In live trading, the high-water mark, the lock, the daily-loss block and the money parked by limits are saved with the book, so a restart continues under the same limits. The VaR limit is a volatility-management rule of the kind discussed in Section~\ref{sec:merton}: it holds less equity when recent volatility is high.
+
+\subsection{Test windows and evaluation protocol}
+Table~\ref{tab:coursewindows} lists the required windows. The dates and the starting capital sit in one file, \texttt{qc/course\_windows.py}, and are selected with a single \texttt{window} parameter. The blind out-of-sample window, March 6 to December 6, 2023, was released after the thresholds had been calibrated and the other windows reported. It was added as one entry, \texttt{OOS\_BLIND}, and run once with every parameter unchanged. Each window is a fresh account. Data before the start date only warms up indicators: the fear percentile, the 200-day average, the VIX gate and the VaR lookback. Holdings and P\&L never come from before the start.
+\begin{table}[htbp]\centering
+\caption{Required test windows, the blind window and their targets.}\label{tab:coursewindows}
+\begin{tabularx}{\linewidth}{@{}p{.2\linewidth}p{.27\linewidth}rY@{}}\toprule
+Window & Dates & Sessions & Targets\\\midrule
+In-sample & Jan.\ 1, 2015--Jan.\ 1, 2020 & 1,258 & Sharpe $\ge1.0$; max DD $<10\%$; longest DD $<4$ months; daily vol $<1\%$\\
+Out-of-sample A & Jan.\ 1--Jul.\ 1, 2024 & 125 & Sharpe $\ge0.6$; others as in-sample\\
+Out-of-sample B & Apr.\ 1--Oct.\ 1, 2022 & 126 & as A\\
+Out-of-sample C & May 1--Nov.\ 1, 2026 & 127 & as A\\
+Stress: COVID & Feb.\ 1--Aug.\ 31, 2020 & 147 & Loss $<15\%$\\
+Stress: tariff shock & Apr.\ 1--Oct.\ 31, 2025 & 149 & Loss $<15\%$\\
+Blind out-of-sample & Mar.\ 6--Dec.\ 6, 2023 & 192 & as A\\\bottomrule
+\end{tabularx}
+\snote{Course guide; \texttt{qc/course\_windows.py}. Stress loss is measured as the maximum drawdown inside the window.}
+\end{table}
+
+Sharpe ratios use daily excess returns over the bill rate, as in Section~\ref{sec:data}. The longest drawdown runs from a peak to the first close back at that peak, or to the window's end. Daily volatility is the standard deviation of daily NAV returns. The benchmark is SPY's total return over the same sessions, from dividend-adjusted closes. The strategy's 20\% SPY sleeve uses the original panel (Section~\ref{sec:spyfix}), so that these runs remain comparable with the integration results. Substituting SPY's own total return changes no window's Sharpe ratio by more than 0.04. The panel ends on September 11, 2026, so window C is completed with daily closes from Yahoo Finance, spliced in after each series' last panel date. Where the downloads overlap the panel, raw QQQ and SPY closes agree exactly, and VIX and VXN correlate at 0.998 and 0.994. A test confirms that the extension leaves every input up to September 11 unchanged.
+
+\subsection{Calibration on the in-sample window}
+The thresholds were chosen on 2015--2019 only, from 819 combinations:
+\begin{itemize}
+\item stop-loss: off, 15\% or 25\%;
+\item drawdown limit: off, 5\%, 7\% or 9\%, each with two post-breach equity levels and two resume levels;
+\item daily-loss limit: off, 1.5\% or 2.5\%;
+\item VaR limit: off or 1\%--2.5\%.
+\end{itemize}
+Settings are ranked by the number of in-sample targets met and then by in-sample Sharpe. Fifty-four settings tie for the best result, because a limit that never binds in 2015--2019 leaves the run unchanged. Ties go to the setting with all four limits armed and the tightest triggers, since the course requires all four. The out-of-sample and stress windows played no part in the choice.
+
+A second search, run after the out-of-sample results had been seen, asked whether anything within reach is clearly better. It covered 8,379 in-sample settings, with VaR lookbacks from 63 to 756 sessions and VaR limits up to 3\%, and 168 allocation-and-VaR combinations in every window. The best in-sample Sharpe among the limits remains 0.99. Allocation changes reach 1.03, a margin well inside the sampling error of a five-year Sharpe ratio, and they worsen window B. The shortest in-sample longest drawdown of any setting is 8.3 months, at a Sharpe ratio near 0.80. The calibrated thresholds were kept.
+
+\subsection{Results by window}
+Table~\ref{tab:courseresults} reports each window with the limits off and with the calibrated thresholds, and Figure~\ref{fig:coursewindows} shows the paths. With the limits on, maximum drawdown and daily volatility meet their targets in every window. Both stress losses stay far inside 15\%, and window A and the blind window meet every target. The misses are:
+\begin{itemize}
+\item the in-sample Sharpe ratio (0.99 against 1.0) and the in-sample drawdown duration;
+\item the Sharpe ratio and drawdown duration in window B;
+\item the Sharpe ratio in window C.
+\end{itemize}
+The limits raise the in-sample Sharpe ratio from 0.87 to 0.99, but they lower returns in every window except B and C. The calibrated configuration trails SPY in six of the seven windows and leads only in B.
+\begin{table}[htbp]\centering\small
+\caption{Integrated configuration in the required windows and the blind window, limits off and calibrated. Missed targets are marked $^\dagger$.}\label{tab:courseresults}
+\begin{tabular}{@{}llrrrrrr@{}}\toprule
+Window & Limits & Sharpe & Max DD & Longest DD (mo.) & Daily vol & Return & SPY\\\midrule
+In-sample & off & 0.87$^\dagger$ & $-11.7\%^\dagger$ & 18.2$^\dagger$ & 0.62\% & 57.8\% & 72.9\%\\
+ & calibrated & 0.99$^\dagger$ & $-6.6\%$ & 14.1$^\dagger$ & 0.39\% & 41.6\% & 72.9\%\\\addlinespace
+A & off & 2.21 & $-4.9\%$ & 1.7 & 0.66\% & 14.6\% & 16.1\%\\
+ & calibrated & 2.11 & $-3.9\%$ & 1.7 & 0.53\% & 11.6\% & 16.1\%\\\addlinespace
+B & off & $-1.62^\dagger$ & $-15.9\%^\dagger$ & 5.9$^\dagger$ & 1.25\%$^\dagger$ & $-14.7\%$ & $-20.5\%$\\
+ & calibrated & $-1.32^\dagger$ & $-8.9\%$ & 5.9$^\dagger$ & 0.57\% & $-5.0\%$ & $-20.5\%$\\\addlinespace
+C & off & 0.16$^\dagger$ & $-7.2\%$ & 3.7 & 0.93\% & 2.5\% & 5.4\%\\
+ & calibrated & 0.21$^\dagger$ & $-4.6\%$ & 3.6 & 0.62\% & 2.7\% & 5.4\%\\\addlinespace
+Stress 2020 & off & 2.29 & $-14.5\%$ & 1.8 & 1.47\% & 34.4\% & 8.9\%\\
+ & calibrated & 0.80 & $-8.1\%$ & 6.0 & 0.58\% & 4.3\% & 8.9\%\\\addlinespace
+Stress 2025 & off & 2.87 & $-4.8\%$ & 0.9 & 0.81\% & 26.6\% & 22.3\%\\
+ & calibrated & 1.52 & $-4.8\%$ & 1.0 & 0.50\% & 9.8\% & 22.3\%\\\midrule
+Blind 2023 & off & 1.63 & $-7.8\%$ & 3.9 & 0.75\% & 19.7\% & 13.7\%\\
+ & calibrated & 1.28 & $-3.8\%$ & 3.6 & 0.36\% & 9.7\% & 13.7\%\\\bottomrule
+\end{tabular}
+\snote{\texttt{integration/results/limits\_windows.csv}. Local engine, central modeled put prices, a fresh \$10 million account in each window. Stress windows are judged on loss alone; their other statistics are shown for reference.}
+\end{table}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{figures/fig_course_windows.pdf}
+\caption{Cumulative return in each required window and the blind window: calibrated limits, limits off and SPY. Shaded sessions have a composite fear percentile of at least 0.80, the strategy's tranche threshold. Source: \texttt{integration/window\_diagnostics.py}.}\label{fig:coursewindows}
+\end{figure}
+
+\subsection{Blind out-of-sample window}\label{sec:blind}
+The blind window runs from March 6 to December 6, 2023 (192 sessions). It was released after the thresholds had been fixed and the other windows reported, and it was run once, with the same \$10 million and every parameter unchanged. Nothing was re-fit. With the calibrated limits the strategy meets all four out-of-sample targets: a Sharpe ratio of 1.28, a maximum drawdown of 3.8\%, a longest drawdown of 3.6 months and daily volatility of 0.36\%. With the limits off it meets them as well, with a Sharpe ratio of 1.63, a maximum drawdown of 7.8\%, a longest drawdown of 3.9 months and daily volatility of 0.75\% (Table~\ref{tab:courseresults}).
+
+The window is a calm, rising market. Fear covered 1\% of sessions, during the regional-bank failures in March 2023, and VIX peaked at 26.5. QQQ returned 28.9\% with a Sharpe ratio of 1.77, and SPY 13.7\% with 1.00 (Table~\ref{tab:regimes}). This is the regime in which the strategy is designed to hold its core and wait, and the result agrees with window A. Two qualifications apply.
+\begin{itemize}
+\item The drawdown-duration target is met narrowly. Both versions peaked on July 19 and reached their low on October 26, as long-term yields rose. The calibrated account regained its peak on November 7 (3.6 months) and the limits-off account on November 14 (3.9 months). SPY's own longest drawdown in the window lasted 4.0 months.
+\item The calibrated account returned 9.7\%, against 13.7\% for SPY. On the second session the VaR limit scaled the risky sleeves to 31\% of their size: the 252-session lookback still held the 2022 bear market, and the book's VaR was 3.6\% against a limit of 1.25\%. Exposure came back in ten steps, the largest in October 2023 as the volatile October 2022 sessions left the lookback, and averaged 37\%, against 80\% with the limits off. The limits-off account returned 19.7\% and led SPY by 6.1 percentage points. This is the cost of the limits seen in the stress windows, here in a calm window that follows a volatile year.
+\end{itemize}
+The thresholds never saw 2023, but the strategy's rules were developed on the full 2007--2026 history, which contains it. The window is blind to the calibration, not to the research as a whole.
+
+\subsection{Why some windows miss: market regime and the timing of fear}
+The strategy is designed as a long-horizon accumulator. It keeps a reserve while markets are calm, adds exposure when fear is extreme, and expects to be paid as fear recedes. A six-month window observes only part of that cycle. A window that falls inside a fear episode, or ends as one begins, records the cost of holding risk through the decline. It does not record the recovery that the accumulation is meant to capture. Section~\ref{sec:merton} supplies the mechanism: in fear, forward variance rises much more than forward return (Table~\ref{tab:mertonfear}). A window dominated by fear is therefore a low-Sharpe window for any portfolio that holds equity through it, SPY included.
+
+Sampling noise matters as well. Over about 126 sessions, the standard error of an annualized Sharpe ratio is roughly $\sqrt{252/126}\approx1.4$. A strategy whose true Sharpe ratio is 1.0 would record less than 0.6 in about 39\% of six-month windows. Table~\ref{tab:regimes} describes the market in each window.
+\begin{table}[htbp]\centering\small
+\caption{Market regime in each window and the calibrated strategy's equity exposure.}\label{tab:regimes}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+ & Fear & VIX $\ge24$ & Max & Fear pct.\ & SPY & SPY & QQQ & Avg.\\
+Window & sessions & sessions & VIX & at end & Sharpe & max DD & Sharpe & exposure\\\midrule
+In-sample & 6\% & 5\% & 40.7 & 0.20 & 0.81 & $-19.3\%$ & 0.93 & 51\%\\
+A & 0\% & 0\% & 19.2 & 0.11 & 2.44 & $-5.4\%$ & 2.21 & 63\%\\
+B & 81\% & 68\% & 34.8 & 0.99 & $-1.79$ & $-21.1\%$ & $-1.72$ & 27\%\\
+C & 2\% & 0\% & 22.2 & 0.82 & 0.61 & $-4.5\%$ & 0.18 & 52\%\\
+Stress 2020 & 18\% & 79\% & 82.7 & 0.25 & 0.55 & $-33.7\%$ & 1.38 & 27\%\\
+Stress 2025 & 11\% & 15\% & 52.3 & 0.32 & 1.47 & $-12.1\%$ & 1.89 & 32\%\\
+Blind 2023 & 1\% & 3\% & 26.5 & 0.24 & 1.00 & $-10.0\%$ & 1.77 & 37\%\\\bottomrule
+\end{tabular}
+\snote{\texttt{integration/results/window\_regimes.csv}. Fear sessions have a composite percentile of at least 0.80. Exposure is equity as a share of NAV, with QLD counted at twice its value and before the put's delta.}
+\end{table}
+
+\paragraph{Window B: a window inside a fear episode.} Of B's sessions, 81\% were in fear, and the window closed with the fear percentile at 0.99. SPY returned $-20.5\%$ with a Sharpe ratio of $-1.79$, and QQQ fell 25.9\%. No long-only setting in the second search earned a positive return in this window; the best lost 4.5\%. The calibrated strategy lost less than SPY on every measure: $-5.0\%$ against $-20.5\%$, with a maximum drawdown of $-8.9\%$ against $-21.1\%$. The exposure carried through the decline paid off after the window closed (Table~\ref{tab:afterwards}). An account opened on April 1, 2022 and kept running was ahead twelve months after the window ended: 4.1\% with the calibrated limits and 7.8\% with the limits off. SPY was still 3.3\% below its starting level. Over those twelve months the limits-off account gained 26.4\% against SPY's 21.6\%; it had bought two fear tranches and two QLD positions during the window.
+\begin{table}[htbp]\centering\small
+\caption{The same fresh account kept running twelve months past the window's end.}\label{tab:afterwards}
+\begin{tabular}{@{}llrrrr@{}}\toprule
+Window & Limits & In window & Next 12 months & SPY, next 12 months & Start to end (SPY)\\\midrule
+B & calibrated & $-5.0\%$ & 9.7\% & 21.6\% & 4.1\% ($-3.3\%$)\\
+ & off & $-14.7\%$ & 26.4\% & 21.6\% & 7.8\% ($-3.3\%$)\\\addlinespace
+Stress 2020 & calibrated & 4.3\% & 7.3\% & 31.2\% & 11.9\% (42.9\%)\\
+ & off & 34.4\% & 20.2\% & 31.2\% & 61.6\% (42.9\%)\\\bottomrule
+\end{tabular}
+\snote{\texttt{integration/results/window\_afterwards.csv}. Window C cannot be extended: the data end on November 10, 2026.}
+\end{table}
+
+\paragraph{Window C: a calm window that ends as fear begins.} Fear was largely absent from window C: it covered 2\% of sessions, and VIX never closed above 22.2. The Sharpe miss comes mainly from the composition of the core. Over the window, QQQ returned 2.6\% with a Sharpe ratio of 0.18, while SPY returned 5.4\% with 0.61. The calibrated strategy, whose core is 80\% QQQ, recorded 0.21. The window also ends at the start of a new fear episode. QQQ fell 3.5\% on October 30, the last session, and the fear percentile reached 0.82. The strategy had been up 6.5\% on October 6 and gave back more than half of that gain in the final weeks. The window records the onset of the decline but nothing that follows.
+
+\paragraph{In-sample drawdown duration.} Both long in-sample drawdowns span fear episodes.
+\begin{itemize}
+\item July 2015 to September 2016 (14.1 months), across the August 2015 sell-off and the January--February 2016 decline. The strategy lost 6.6\% against SPY's 13.0\% over the same dates.
+\item October 2018 to April 2019 (6.0 months), across the fourth-quarter 2018 sell-off. The strategy lost 6.3\% against SPY's 19.2\%.
+\end{itemize}
+Recovery was slower than the market's, however. SPY's longest in-sample drawdown lasted 9.0 months, against the strategy's 14.1. The trend guard and the VaR limit had cut exposure after the shock, so the portfolio took part in less of the rebound. No setting tried reaches the 4-month duration target in 2015--2019; the best is 8.3 months. The in-sample Sharpe ratio of 0.99 is just below the target and above SPY's 0.81.
+
+\paragraph{Stress windows and the cost of the limits.} Both stress windows are fear windows by construction, and both meet the loss target with a wide margin: the largest losses are 8.1\% and 4.8\%, against a 15\% limit. They also show what the limits cost. In 2020 the VaR limit, reacting to the jump in realized volatility, held average exposure at 27\%. The calibrated account returned 4.3\%, against 34.4\% with the limits off and 8.9\% for SPY. In the following twelve months it gained 7.3\%, against 20.2\% with the limits off and 31.2\% for SPY. The 2025 window repeats the pattern: 9.8\% with the limits on against 26.6\% with them off.
+
+\paragraph{Calm window A.} Window A had no fear sessions and meets every target. It trails SPY by 4.5 percentage points because of the reserve held in bills and the cost of the put. That is the price of the dry powder and insurance the strategy carries into the next fear episode.
+
+\paragraph{Interpretation.} The misses are concentrated in a window dominated by fear (B) and a window that ends at its onset (C). For window B and for the in-sample drawdowns, the return on exposure held through fear arrived after the measured period. Two qualifications are necessary.
+\begin{itemize}
+\item Composition rather than fear explains most of window C.
+\item The course limits weaken the mechanism the strategy relies on. The VaR limit scales exposure down when realized volatility rises, which is when the fear rules want to add. The calibrated configuration therefore collects less of the subsequent recovery than the limits-off version.
+\end{itemize}
+The limits trade part of the strategy's long-horizon return for the short-window drawdown and volatility targets. Tables~\ref{tab:courseresults} and~\ref{tab:afterwards} quantify that trade. The trade is consistent with Section~\ref{sec:merton}: lowering exposure in high-variance states raises the Sharpe ratio, while the contrarian purchases add return.
+
+\validationnote{These are local-model results. The thresholds were calibrated with modeled put prices, but on historical quotes the put does not raise the full-window Sharpe ratio (Section~\ref{sec:qcfull}). In the offline QuantConnect harness, which cannot hold the put, the same thresholds trip the drawdown limit three times in 2015--2019 and lower the in-sample Sharpe ratio to 0.79 (0.88 with the limits off). The seven windows, the blind window included, must be rerun on QuantConnect before the thresholds are final. The second search and the explanations in this section were produced after the out-of-sample windows had been seen. The VaR lookback is warmed with pre-start ETF returns; a stricter reading, in which only the fear percentile uses pre-start data, is available as \texttt{var\_seed=0}. Window C after September 11, 2026 rests on Yahoo Finance closes fetched on December 9, 2026.}
+
+\section{Statistical Robustness and Limitations}\label{sec:robustness}
+\subsection{Paired inference and the distinction between significance and magnitude}
+The integration study uses a 63-session paired block bootstrap with 5,000 draws. A block preserves some short-horizon dependence within each resample, while resampling all configuration returns together preserves contemporaneous relationships. The quantity of interest is the difference in the Sharpe estimate between a candidate and the corrected baseline. A simultaneous lower bound accounts for the family of evaluated contrasts under the stated procedure. This is more informative than treating the seven candidate comparisons as unrelated tests.
+
+For the all-switch central configuration, the report gives an estimated Sharpe improvement of approximately 0.160, a simultaneous one-sided 95\% lower bound of $-0.029$, and a step-down $p$-value of 0.1006. No candidate achieves a positive simultaneous lower bound under any of the three tested pricing scenarios. Hence the null of no positive incremental Sharpe cannot be rejected using the reported decision rule. This is not proof that the strategy has no value; the interval indicates that the sample cannot rule out a nonpositive difference at the stated confidence level.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=27cm,y=1cm,font=\small]
+\draw[->,muted] (-.105,0)--(.225,0) node[right]{\scriptsize $\Delta S$};
+\foreach \x/\lab in {-.1/-0.10,0/0,.1/0.10,.2/0.20}{\draw[muted](\x,-.08)--(\x,.08);\node[below] at (\x,-.08){\lab};}
+\draw[dashed,muted] (0,0)--(0,1.2);
+\draw[teal,very thick] (-.029,.7)--(.160,.7);
+\draw[teal,thick] (-.029,.53)--(-.029,.87);\fill[teal] (.160,.7) circle[radius=2.8pt];
+\node[above] at (-.029,.85){$-0.029$};\node[above] at (.160,.85){$+0.160$};
+\end{tikzpicture}
+\caption{One-sided simultaneous lower bound and point estimate of the central all-switch Sharpe improvement. The line is not a two-sided confidence interval. Source: November 28 integration report \citep{report}.}\label{fig:bound}
+\end{figure}
+
+\subsection{Search breadth and retrospective selection}
+The project records dozens of allocation configurations, more than a thousand VIX rules, and a broad family of option experiments. These counts refer to different analysis families with overlapping signals and return paths; adding them mechanically does not provide a valid effective number of independent trials. It is nevertheless necessary to disclose the full search history, including variations rejected before integration. A future Deflated Sharpe analysis should define the trial family and account for correlated trials rather than assume every parameter grid point is independent.
+
+Both historical periods have influenced decisions. The 2020--2026 slice and the fresh-start replay are sensitivities, not untouched tests. A walk-forward experiment designed today can still be useful for assessing historical stability, but it cannot erase the researchers' prior knowledge of those dates. A genuinely prospective evaluation requires freezing the candidate and its comparison rules before observing new market data. The paper should make this distinction even if the later historical Sharpe exceeds the original target.
+
+\subsection{Data, model and execution limitations}
+\begin{table}[htbp]\centering
+\caption{Material limitations and their implications.}\label{tab:limits}
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}Y Y@{}}\toprule
+Issue & Consequence & Mitigation or next evidence\\\midrule
+SPY dividend treatment & Original series understated SPY; repaired from 2007, interpolated before. & Confirm against a second vendor; extend verified total returns before 2007.\\
+Overlapping signal windows & Day counts overstate independent evidence. & Episode weighting and dependence-aware uncertainty.\\
+Provisional option surface & Premium and mark errors may inflate risk efficiency. & Quote calibration, held-out checks and matched historical-quote runs.\\
+Synthetic leverage and bills & Local performance may differ from actual ETF exposure and cash. & Same-date actual-data comparison.\\
+Bundled allocation switch & Component-level attribution is ambiguous. & Controlled bridge separating weights, resets and sizing.\\
+Completed-fill-only audit & Missing orders and liquidity risk are not measured. & Export attempts, quote coverage, sizes and daily marks.\\
+Course-limit thresholds & Calibrated on one five-year window with modeled put prices; may not transfer to QuantConnect. & Rerun the seven course windows on QuantConnect; recalibrate there on 2015--2019 if needed.\\
+Retrospective development & Selected configurations may overfit known periods. & Prespecify next comparisons and evaluate prospective observations.\\\bottomrule
+\end{tabularx}
+\end{table}
+The worst drawdown is heavily influenced by a small number of crisis episodes. A strategy that performs well in 2008 or 2022 may behave differently in another prolonged decline. Likewise, a sample beginning after the dot-com crash favors a particular set of market regimes for Nasdaq-heavy allocations. The project reports a longer static QQQ sensitivity that experiences much deeper losses around the dot-com episode. This is a reason to broaden historical coverage where data permit, not to combine incompatible series or synthetic observations without disclosure.
+
+A separate limitation concerns accounting and valuation. The historical baseline's trend sleeve drifts materially as exposure changes. Cash parked by that sleeve is not necessarily available for other purposes. Midpoint-valued options may have poor liquidation value at the most stressed dates. Reported NAV must therefore be accompanied by actual exposure, reserve and option marks when interpreting risk. The local results are contingent on modeled prices prior to the historical-quote era; that early period cannot be verified using the available QuantConnect equity-option history.
+
+\section{Remaining Experiments and Future Research}\label{sec:future}
+\subsection{Prioritized validation agenda}
+Given the breadth of exploratory testing, the next stage should concentrate on resolving uncertainties that could change the main conclusions. Table~\ref{tab:agenda} separates the near-term work required to strengthen the report from longer-term research. All items in this section are proposals, not completed results.
+\begin{table}[htbp]\centering
+\caption{Proposed remaining research, in order of evidentiary value.}\label{tab:agenda}
+\begin{tabularx}{\linewidth}{@{}p{.12\linewidth}p{.27\linewidth}Y@{}}\toprule
+Priority & Experiment & Deliverable\\\midrule
+P0 & Matched quote-backed simulation & Completed for 2012--2026 (Section~\ref{sec:qcfull}); remaining: tail statistics, quote-size capacity, and a pre-registered strike choice.\\
+P0 & Course windows on QuantConnect & The six required windows and the blind window (\texttt{OOS\_BLIND}) with the calibrated limits and unchanged parameters (\texttt{window} parameter; Section~\ref{sec:course}).\\
+P0 & Verify total-return inputs & SPY 2007--2026 rebuilt and rerun in this revision; remaining: second-vendor check, pre-2007 SPY, BIL and QLD reconciliation.\\
+P0 & Validate option-price model & Error distributions by maturity, strike and volatility; separate calibration and validation dates.\\
+P1 & Decompose allocation bundle & Individual effects of equity target, asset mix, reset policy and reserve scale.\\
+P1 & Incremental VIX test & Fixed price-only and price-plus-VIX policies with shared exposure and costs.\\
+P1 & Crisis and start-date dependence & Distributions across initial dates and grouped episode exclusions.\\
+P2 & Simpler risk controls & Trend-only, volatility-targeted and beta-matched benchmark comparisons.\\
+P2 & Prospective research & Frozen research configuration and simulated observation log.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Quote-backed comparison and pricing diagnostics}
+The most consequential near-term question is whether the hedge's full-window risk efficiency survives historical option prices. The experimental matrix should contain an unhedged and a hedged comparison for each of two equity configurations, on common raw-price data and accounting settings. In each pair, the sole experimental difference should be the presence of insurance. The resulting daily NAV should be evaluated using the same local performance formulas instead of comparing platform statistics with differently defined local statistics. A separate coverage report should count missing quotes, stale marks, completed and uncompleted order attempts, and discrepancies between expected and recorded cash changes.
+
+The quote-pricing analysis should separate entry, exit and mark errors. A calibration sample can estimate residual differences between theoretical and historical prices as a function of moneyness, remaining maturity, and volatility regime. A later or disjoint group of contracts can assess whether the calibration generalizes. Overlapping records from two portfolios should not be treated as independent contracts. A sensitivity exercise can also apply systematically adverse cost perturbations and report where the descriptive performance improvement disappears. Such perturbations are scenarios, not estimates of a true probability distribution.
+
+\subsection{Data integrity and benchmark redesign}
+The SPY defect is sufficiently material that it should be resolved before selecting a final core composition. A corrected data build should retain the raw input and a separate verified total-return series, record the date and source of each export, and test returns against independent annual and cumulative benchmark values. Comparing adjusted and raw return series will help distinguish corporate-action errors from market-price errors. The VXN discrepancy observed on September 11, 2026 should receive a similarly explicit source reconciliation. Any revised results must be labeled as a new data version and not silently replace the original tables.
+
+The risk-control comparison should also be expanded. A static cash-diluted equity benchmark, a trend-only portfolio and a simple volatility-controlled benchmark provide useful alternative explanations for risk reductions. A market-beta-matched comparator could help separate exposure effects from timing. Each comparator should use identical transaction-cost assumptions and a risk target calibrated without access to the evaluation window. The question is whether added complexity produces incremental explanatory or performance value relative to a simpler policy.
+
+\subsection{Dependence, path sensitivity and attribution}
+The fresh-start replay motivates evaluating a distribution of starting dates rather than choosing a single favorable initialization. Each run should hold the research configuration fixed and retain only prior observations for signal warm-up. Report medians, lower quantiles and worst-case outcomes across starts; note that overlapping windows are not independent. Episode dependence can be investigated by removing groups of related return observations or by replaying on alternative historical segments. Removing realized returns from an existing path and re-running a portfolio under a modified path are different estimands: the latter also changes reserves, exposures and subsequent decisions. Both must be clearly labeled.
+
+Factor exposure analysis could estimate the relationship between portfolio excess returns and broad market, Nasdaq and other risk factors, while allowing for time-varying exposure. A simple linear regression may be inadequate for an options portfolio because its payoff is nonlinear, but it can provide a first diagnostic. The component bridge can also isolate the changes bundled in A and help identify whether historical improvement is associated primarily with a larger equity weight or with different implementation rules. Any new contrast should be added to the trial registry and evaluated with the appropriate family-wise uncertainty.
+
+\subsection{Longer-term directions}
+One direction is to examine regime dependence systematically, using volatility, valuation, credit and macroeconomic conditions as descriptive state variables. A regime model might distinguish an abrupt liquidity shock from a persistent valuation adjustment, but the number of historical crises remains small. A regime classifier must therefore be judged against simple benchmarks and chronological evaluation rather than optimized to fit individual episodes.
+
+Another direction is cross-market generalization. Broad-index fear effects could be investigated in international and sector datasets using comparable indicators and consistent calendars. This would help determine whether the observed relationship is peculiar to US growth-heavy equity history. Differences in market structure and data availability should be treated explicitly rather than assumed away. Machine-learning models might combine available predictors, but the substantial existing search makes strict feature timing, regularization, and an untouched evaluation design especially important.
+
+Finally, a prospective paper-only evaluation can preserve the research configuration and record future simulated decisions, quotes and portfolio observations without risking capital. Even a long prospective sample may contain few major fear episodes, so its interpretation must reflect the amount of independent information actually collected. The goal is not to force a favorable Sharpe estimate, but to build a transparent record of how the model behaves under previously unseen conditions.
+
+\section{Conclusion}\label{sec:conclusion}
+This project began with a behavioral hypothesis: elevated fear may precede higher broad-equity returns. The initial conditional-return study supports that association descriptively, but subsequent event-level diagnostics show that it is sensitive to clustering and to controls for price declines and realized volatility. The results therefore do not establish that volatility signals provide stable, independent timing information. The fixed-capital baseline makes the economic challenge explicit: reserve availability, opportunity cost, timing and adverse paths must be accounted for when converting a signal into portfolio returns.
+
+The allocation grid and integrated factorial study demonstrate the importance of controlled comparison. The highest observed allocation-cell Sharpe does not survive the registered family-wise criterion; known data defects also prevent a definitive ranking of equity mixes. The VIX switch produces a small local improvement but remains a research candidate given the weaker standalone signal evidence. The largest full-history modeled drawdown improvement comes from the protective put, and the risk-matched bills comparison suggests potential value beyond simply reducing equity exposure. On historical quotes from 2012, however, the put no longer raises Sharpe and performs about like holding fewer equities; the cost of that insurance is sensitive to pricing assumptions and execution. Historical quote evidence supports the direction of downside protection in two selected stress tests while revealing materially higher entry asks than the model predicts.
+
+The central integrated result---Sharpe 0.868, CAGR 11.99\%, and maximum drawdown $-23.66\%$---is a descriptive improvement over corrected v2. It does not establish statistically significant superiority under the paired simultaneous bootstrap. The modeled 2020 fresh-start Sharpe above one is sensitive to the evaluation period and pricing assumptions. Consequently, the final scientific conclusion is not that a proven optimal policy has been discovered. Rather, the research identifies promising mechanisms, exposes the limitations of naïve signal and portfolio optimization, and specifies the validation required to determine whether the observed risk efficiency is robust. That distinction is the main contribution of the study. The parameter rationale adds a practical conclusion: each rule can be explained by the job it does and an economic anchor---the median bear market, the size of a crisis month, the investor's risk aversion and the cost of the cash alternative---and the values chosen this way sit on plateaus of the backtest rather than at fragile optima.
+
+The required course windows add a different test: short, fixed periods judged against absolute targets. The required risk limits keep drawdown and volatility within those targets in every window, and both stress losses well inside 15\%. The Sharpe target, however, is met only in the calm window A and in the blind window, March to December 2023, another calm market, where every target is met with the parameters unchanged. Window B lies inside the 2022 bear market, and window C ends as a sell-off begins. In both, the strategy holds risk through fear and is paid, if at all, after the window has closed. The limits narrow that payoff: by cutting exposure when volatility rises, they buy shallower drawdowns with part of the recovery that the contrarian design is meant to earn.
+
+\clearpage
+\section{Team Contributions}\label{sec:team}
+The project team consists of David Wang, Justin Pan, and Michael Yuan. Individual contribution statements are provided below for each team member to complete and confirm.
+
+\subsection*{David Wang}
+% Replace the blank space with David's contribution statement.
+\vspace{0.65in}
+
+\subsection*{Justin Pan}
+% Replace the blank space with Justin's contribution statement.
+\vspace{0.65in}
+
+\subsection*{Michael Yuan}
+% Replace the blank space with Michael's contribution statement.
+\vspace{0.65in}
+
+\clearpage
+\appendix
+\section{Reproducibility and Evidence Registry}\label{app:registry}
+The primary project repository is \url{https://github.com/davidwang0116/FearTradeStrategy}, on the \texttt{main} branch. The integrated research was merged into the repository at commit \nolinkurl{0cbdba72b7a17ced8741b7f9545a5c262762d89b}. The numerical evidence in this report was originally recorded at integration commit \nolinkurl{2a14a01f54137ca63ed896835d551572f4ff5636}, and the frozen published v2 reference is \nolinkurl{613318cfd290c757b84b4e8ccbdb2bc0e1e2208b}. The November 28 integration report documents an earlier snapshot. Links below refer to the main branch for ease of access; the recorded commits identify the historical research versions. For this revision the integration ablation was rerun from the merged code and reproduced all 96 rows of \texttt{integration/results/ablation.csv} exactly; the five test suites, including four new tests for the SPY rebuild, pass (131 tests). The revision's own code and outputs are on branch \texttt{rationale/parameter-intuition} (pull request \#4). The course risk limits, test windows and their results (Section~\ref{sec:course}) are on branch \texttt{claude/optimistic-feynman-bcfa86}; their 148 tests pass. % TODO: replace the branch with the merge commit once merged
+\begin{longtable}{@{}p{.38\linewidth}p{.57\linewidth}@{}}
+\caption{Repository evidence map and intended report use.}\\\toprule
+Repository location & Purpose\\\midrule\endfirsthead
+\toprule Repository location & Purpose\\\midrule\endhead
+\repofile{README.md}{Root README} & Original indicator results, strategy design, benchmarks, research variants and limitations.\\
+\repofile{allocation/README.md}{Allocation research} & Prespecified grid, bridge, family-wise decision rule, SPY data issue.\\
+\repofile{vix_entry/SUMMARY.md}{VIX summary} & Signal grid, episode coverage, tactical entry and exit comparisons.\\
+\repofile{vix_entry/IMPLEMENTATION_REVIEW.md}{VIX implementation review} & Matched price controls, corrections and negative evidence.\\
+\repofile{options/protective_put/README.md}{Protective put research} & Initial modeled option overlays, pricing limitations, project organization.\\
+\repofile{options/protective_put/results/extensions/REPORT.md}{Extended options report} & Registered option variations, sensitivity and historical episode comparisons.\\
+\repofile{integration/README.md}{Integration README} & Corrected reference, factorial results, pricing sensitivity and fresh-start replay.\\
+\repofile{integration/results/ablation.csv}{Ablation CSV} & Full and subperiod performance by switch combination.\\
+\repofile{integration/results/cash_controls.csv}{Cash-control CSV} & Risk-matched benchmark comparisons.\\
+\repofile{integration/results/paired_central.csv}{Paired bootstrap CSV} & Inference for central pricing.\\
+\repofile{integration/QUANTCONNECT.md}{QuantConnect notes} & Cloud configuration, stress tests, historical quote audit and open issues.\\
+\repofile{tests/test_integrated_strategy.py}{Integrated regression tests} & Accounting, synchronization and order-state tests.\\
+\texttt{data/fix\_spy\_total\_return.py} & SPY total-return rebuild; writes data version 2.\\
+\texttt{\footnotesize rationale/research/ param\_rationale.py} & Parameter rationale, plateau checks and price of drawdown (Section~\ref{sec:rationale}).\\
+\texttt{\footnotesize rationale/results/ v2\_panel\_reruns/} & Integration and allocation outputs on data version 2.\\
+\texttt{\footnotesize qc/risk\_limits.py, qc/course\_windows.py} & Course risk limits and test windows, shared by both engines (Section~\ref{sec:course}).\\
+\texttt{\footnotesize integration/calibrate\_limits.py} & In-sample calibration and window results; \texttt{limits\_second\_pass.py} widens the search.\\
+\texttt{\footnotesize integration/window\_diagnostics.py} & Market regime by window, post-window continuation and Figure~\ref{fig:coursewindows}.\\
+\texttt{\footnotesize integration/RISK\_LIMITS.md} & Limit rules, QuantConnect parameters and full result tables.\\
+\texttt{\footnotesize data/fetch\_course\_extension.py} & Yahoo Finance closes for window C and the SPY benchmark.\\\bottomrule
+\end{longtable}
+\section{Submission Checklist}\label{app:check}
+Before submission, the team should review each item below and document its actual completion. This list does not imply that pending analyses have been conducted.
+\begin{itemize}
+\item Confirm the instructor, course formatting, minimum page-count interpretation, and required disclosure of AI-assisted drafting.
+\item Confirm data cutoff dates and preserve the exact experimental snapshot for reproduction.
+\item Reproduce the corrected baseline and selected local results from the versioned data; record runtime environment and test outcomes.
+\item SPY total return rebuilt for 2007--2026 (Section~\ref{sec:spyfix}); confirm with a second vendor. Resolve or retain the VXN discrepancy and any differences between standalone and integrated put results.
+\item Full-window QuantConnect pairs completed (Section~\ref{sec:qcfull}); keep the run identifiers and parameters with the submission.
+\item Run the six course windows and the blind window (\texttt{OOS\_BLIND}) on QuantConnect with the calibrated limits and keep the run identifiers. The blind window has so far been run only on the local engine (Section~\ref{sec:blind}).
+\item Merge the risk-limit branch so that the registry paths resolve on \texttt{main}.
+\item Confirm the statistical family definitions and block-bootstrap conventions, including any additional contrasts in the final paper.
+\item Complete the team contribution statements and cite any additional data or literature used. Review all tables against the committed results.
+\end{itemize}
+
+\clearpage
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+\small\setlength{\itemsep}{2pt}
+\bibitem{markowitz} Markowitz, H. (1952). Portfolio selection. \textit{Journal of Finance}, 7(1), 77--91. \href{https://doi.org/10.1111/j.1540-6261.1952.tb01525.x}{doi:10.1111/j.1540-6261.1952.tb01525.x}.
+\bibitem{sharpe1964} Sharpe, W. F. (1964). Capital asset prices: A theory of market equilibrium under conditions of risk. \textit{Journal of Finance}, 19(3), 425--442. \href{https://doi.org/10.1111/j.1540-6261.1964.tb02865.x}{doi:10.1111/j.1540-6261.1964.tb02865.x}.
+\bibitem{debondt} De Bondt, W. F. M., and Thaler, R. (1985). Does the stock market overreact? \textit{Journal of Finance}, 40(3), 793--805. \href{https://doi.org/10.1111/j.1540-6261.1985.tb05004.x}{doi:10.1111/j.1540-6261.1985.tb05004.x}.
+\bibitem{moskowitz} Moskowitz, T. J., Ooi, Y. H., and Pedersen, L. H. (2012). Time series momentum. \textit{Journal of Financial Economics}, 104(2), 228--250. \href{https://doi.org/10.1016/j.jfineco.2011.11.003}{doi:10.1016/j.jfineco.2011.11.003}.
+\bibitem{cboe} Cboe Global Markets. VIX volatility products and index information. \href{https://www.cboe.com/tradable_products/vix/}{Cboe VIX product information}.
+\bibitem{blackscholes} Black, F., and Scholes, M. (1973). The pricing of options and corporate liabilities. \textit{Journal of Political Economy}, 81(3), 637--654. \href{https://doi.org/10.1086/260062}{doi:10.1086/260062}.
+\bibitem{sharpe1994} Sharpe, W. F. (1994). The Sharpe ratio. \textit{Journal of Portfolio Management}, 21(1), 49--58. \href{https://web.stanford.edu/~wfsharpe/art/sr/sr.htm}{Author's article page}.
+\bibitem{bailey} Bailey, D. H., and L\'opez de Prado, M. (2014). The deflated Sharpe ratio: Correcting for selection bias, backtest overfitting, and non-normality. \textit{Journal of Portfolio Management}, 40(5), 94--107. \href{https://doi.org/10.3905/jpm.2014.40.5.094}{doi:10.3905/jpm.2014.40.5.094}.
+\bibitem{qcdata} QuantConnect. US Equity Options dataset documentation. \href{https://www.quantconnect.com/docs/v2/cloud-platform/datasets/quantconnect/us-equity-options}{Documentation}.
+\bibitem{project} Wang, D., Pan, J., and Yuan, M. (2026). \textit{FearTradeStrategy---Buying Blood, Not Knives}. Project repository, main branch. \url{https://github.com/davidwang0116/FearTradeStrategy}.
+\bibitem{midterm} FearTradeStrategy project team (2026). \textit{Buying Blood, Not Knives}. MATH 585 midterm presentation, November 16, 2026. Internal course presentation.
+\bibitem{report} FearTradeStrategy project team (2026). \textit{FearTradeStrategy: Integration Research Report}. November 28, 2026. Internal ten-page report.
+\bibitem{allocation} FearTradeStrategy project team (2026). \repofile{allocation/README.md}{Allocation study: equity share and QQQ/SPY mix}. Main-branch research documentation.
+\bibitem{vix} FearTradeStrategy project team (2026). \repofile{vix_entry/SUMMARY.md}{VIX entry research: summary}. Main-branch research documentation.
+\bibitem{vixreview} FearTradeStrategy project team (2026). \repofile{vix_entry/IMPLEMENTATION_REVIEW.md}{VIX entry rules and portfolio Sharpe: implementation review}. Main-branch research documentation.
+\bibitem{put} FearTradeStrategy project team (2026). \repofile{options/protective_put/README.md}{Protective put on the fear-tranche strategy}. Main-branch research documentation.
+\bibitem{putext} FearTradeStrategy project team (2026). \repofile{options/protective_put/results/extensions/REPORT.md}{Can a protective put deliver Sharpe above 1?} Extended model research report.
+\bibitem{integration} FearTradeStrategy project team (2026). \repofile{integration/README.md}{Fear strategy integration}. Main-branch research documentation.
+\bibitem{merton1969} Merton, R. C. (1969). Lifetime portfolio selection under uncertainty: The continuous-time case. \textit{Review of Economics and Statistics}, 51(3), 247--257. \href{https://doi.org/10.2307/1926560}{doi:10.2307/1926560}.
+\bibitem{mehra1985} Mehra, R., and Prescott, E. C. (1985). The equity premium: A puzzle. \textit{Journal of Monetary Economics}, 15(2), 145--161. \href{https://doi.org/10.1016/0304-3932(85)90061-3}{doi:10.1016/0304-3932(85)90061-3}.
+\bibitem{famafrench2002} Fama, E. F., and French, K. R. (2002). The equity premium. \textit{Journal of Finance}, 57(2), 637--659. \href{https://doi.org/10.1111/1540-6261.00437}{doi:10.1111/1540-6261.00437}.
+\bibitem{moreira2017} Moreira, A., and Muir, T. (2017). Volatility-managed portfolios. \textit{Journal of Finance}, 72(4), 1611--1644. \href{https://doi.org/10.1111/jofi.12513}{doi:10.1111/jofi.12513}.
+\bibitem{qcnorm} QuantConnect (2015). Price normalization mode (forum discussion; \texttt{TotalReturn} adds dividends to the asset price). \url{https://www.quantconnect.com/forum/discussion/501}.
+\bibitem{qc} FearTradeStrategy project team (2026). \repofile{integration/QUANTCONNECT.md}{QuantConnect execution validation}. Main-branch research documentation.
+\end{thebibliography}
+\end{document}

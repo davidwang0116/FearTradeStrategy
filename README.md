@@ -41,6 +41,7 @@ None of the Sharpe improvements over its own baseline is statistically significa
 | Protective put (model prices) | [options/protective_put/README.md](options/protective_put/README.md) | `options/protective_put/research/` |
 | Integration: 2×2×2 factorial of the three switches | [integration/README.md](integration/README.md) | `integration/run_ablation.py` |
 | Parameter rationale and SPY data repair | [rationale/README.md](rationale/README.md) | `rationale/research/param_rationale.py`, `data/fix_spy_total_return.py` |
+| Course risk limits (stop-loss, drawdown, daily loss, 99% VaR) and the required test windows, including the blind window | [integration/RISK_LIMITS.md](integration/RISK_LIMITS.md) | `qc/risk_limits.py`, `qc/course_windows.py`, `integration/calibrate_limits.py` |
 | QuantConnect projects, backtests, execution and sector studies | [docs/QUANTCONNECT.md](docs/QUANTCONNECT.md) | `qc/` (source), [`quantconnect/`](quantconnect/README.md) (upload-ready projects) |
 | End-date sensitivity (Oct 2026 peak) | [end_date_oct7/README.md](end_date_oct7/README.md) | `end_date_oct7/research/` |
 | Earlier studies: leverage (QLD/TQQQ/LEAPS), volatility selling, top-10 stocks | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | `research/` |
@@ -51,7 +52,8 @@ None of the Sharpe improvements over its own baseline is statistically significa
 data/          daily panel (QQQ, SPY, VIX, VXN, T-bills, synthetic QLD/TQQQ); panel_spytr.csv = data version 2
 research/      shared engine (strategy.py, common.py) and the first-round studies
 allocation/    vix_entry/    options/    integration/    rationale/    end_date_oct7/   one folder per study
-qc/            QuantConnect algorithm source: main.py + signals.py + hedge.py (strategy), sector_diversification.py,
+qc/            QuantConnect algorithm source: main.py + signals.py + hedge.py + risk_limits.py + course_windows.py (strategy),
+               sector_diversification.py,
                put_writing.py, top10_dollar_volume.py
 quantconnect/  upload-ready QuantConnect projects (main.py + run_params.py + README.ipynb), built by tools/build_qc_projects.py
 tests/         regression and parity tests (each study folder also has tests/)

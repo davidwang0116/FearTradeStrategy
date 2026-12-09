@@ -33,6 +33,15 @@ def fresh_quote(bar, now):
     return (bid, ask) if 0 < bid <= ask and isfinite(ask) else None
 
 
+def put_delta(spot, strike, days, vol, rate=0.03):
+    """Black-Scholes put delta, used when the held put has no recent two-sided quote."""
+    if not (spot > 0 and strike > 0 and vol > 0):
+        return 0.0
+    time = max(days, 1) / 365
+    d1 = (log(spot / strike) + (rate + vol * vol / 2) * time) / (vol * sqrt(time))
+    return (1 + erf(d1 / sqrt(2))) / 2 - 1
+
+
 def implied_put_delta(spot, strike, days, mid):
     """Approximate delta from a same-session mid for the optional roll-down rule."""
     time = max(days, 1) / 365
@@ -113,6 +122,24 @@ class ProtectivePut:
     def nonspendable_value(self):
         mark = float(self.algo.portfolio[self.held].holdings_value) if self.held is not None else 0.0
         return mark + self.bucket
+
+    def delta_dollars(self, spot, vol):
+        """Dollar delta of the held puts (<= 0), which the risk limits count as QQQ exposure. Implied from the last
+        two-sided mark when there is one, else Black-Scholes at `vol`."""
+        if self.held is None:
+            return 0.0
+        quantity = float(self.algo.portfolio[self.held].quantity)
+        if not quantity:
+            return 0.0
+        strike = float(self.held.id.strike_price)
+        days = (self.held.id.date.date() - self.algo.time.date()).days
+        delta = None
+        if self.last_mark_quote is not None:
+            _, bid, ask = self.last_mark_quote
+            delta = implied_put_delta(spot, strike, days, (bid + ask) / 2)
+        if delta is None:
+            delta = put_delta(spot, strike, days, vol)
+        return quantity * 100 * spot * delta
 
     def plan(self, session, close, p, recede):
         """Create one intent once the equity decisions for this close are known."""

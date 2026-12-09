@@ -7,9 +7,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def bundle(parameters):
-    sources = [(ROOT / "qc" / name).read_text() for name in ("signals.py", "hedge.py", "main.py")]
-    signals, hedge, main = sources
+    names = ("signals.py", "course_windows.py", "risk_limits.py", "hedge.py", "main.py")
+    sources = [(ROOT / "qc" / name).read_text() for name in names]
+    signals, windows, risk, hedge, main = sources
     hedge = hedge.replace("from AlgorithmImports import *\n", "")
+    # the local imports (signals, hedge, course_windows, risk_limits) sit between these two markers
     main = main[:main.index("from signals import")] + main[main.index("def _p("):]
     main = main.replace("from AlgorithmImports import *\n", "")
     if parameters:
@@ -19,7 +21,7 @@ def bundle(parameters):
         method = ("\n    def get_parameter(self, name):\n"
                   "        return RUN_PARAMETERS.get(name) or super().get_parameter(name)\n")
         main = main.replace(marker, marker + method, 1)
-    return "\n\n".join(["from AlgorithmImports import *", signals, hedge, main]) + "\n"
+    return "\n\n".join(["from AlgorithmImports import *", signals, windows, risk, hedge, main]) + "\n"
 
 
 def main():
