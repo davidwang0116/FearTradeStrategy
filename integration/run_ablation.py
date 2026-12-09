@@ -1,5 +1,6 @@
 """Rerun the frozen v2 baseline and the allocation × VIX × put comparison."""
 import argparse
+import os
 from dataclasses import replace
 from itertools import product
 from pathlib import Path
@@ -38,7 +39,7 @@ def baseline(data, output):
         for cfg in (V2, V2_CORRECTED):
             frame, trades = run(data, replace(cfg, core=core), start, B)
             stats = perf_stats(frame.nav, data.rf)
-            if cfg == V2:
+            if cfg == V2 and not os.environ.get("FEAR_PANEL"):   # the archive is on the pinned v1 panel
                 np.testing.assert_allclose([stats[k] for k in stats], [getattr(ref, k) for k in stats],
                                            rtol=0, atol=1e-12)
                 assert len(trades) == ref.trades

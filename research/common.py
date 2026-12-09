@@ -41,7 +41,13 @@ plt.rcParams.update({
 
 
 def load_panel():
-    P = pd.read_csv(ROOT / "data" / "panel.csv", index_col=0, parse_dates=True)
+    """data/panel.csv (the pinned v1 panel) unless FEAR_PANEL names another file, e.g.
+    data/panel_spytr.csv, the v2 panel with SPY rebuilt as a reinvested total return."""
+    import os
+    path = Path(os.environ.get("FEAR_PANEL", ROOT / "data" / "panel.csv"))
+    if not path.is_absolute():
+        path = ROOT / path
+    P = pd.read_csv(path, index_col=0, parse_dates=True)
     return P
 
 

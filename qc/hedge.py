@@ -3,6 +3,21 @@
 An after-close signal selects candidate symbols. A fresh quote during the next
 session's opening window is required to submit a limit order. Only order events
 move cash between sleeves. LEAN owns positions, fees and portfolio marks.
+
+Execution modes (parameter hedge_exec):
+  touch    (default, as before) 09:31-10:00, a limit at the ask to buy / bid to sell, cancelled at 10:00.
+  patient  10:30-15:45 (hedge_win_start / hedge_win_end, minutes after midnight). The order starts at the
+           mid and is repriced every hedge_step minutes toward hedge_w_max of the spread (0.5 = mid,
+           1.0 = the far touch); only the urgent expiry sale goes all the way to the touch. A buy picks,
+           among the four best-matching contracts, the one with the narrowest relative spread and skips
+           contracts wider than hedge_max_spread. An unfilled order is cancelled at the window end and the
+           intent is rebuilt at the next close, so non-urgent trades wait for a better day instead of
+           crossing.
+Re-striking (hedge_restrike, default off): while calm, a held put whose strike has fallen below
+hedge_restrike x spot is replaced by a new put at hedge_moneyness, so the deductible stays near its target
+instead of drifting wider during rallies.
+Every fill is compared with the mid of the latest quote for that contract; the summary reports the
+spread paid (dollars) and the premium traded, for both modes.
 """
 from AlgorithmImports import *
 
@@ -61,6 +76,23 @@ class ProtectivePut:
         self.entry_p = parameter("entry_p", 0.50)
         self.exit_p = parameter("exit_p", 0.90)
         self.roll_delta = parameter("rolldown_delta", -0.60)
+        self.restrike = parameter("restrike", 0.0)     # 0 = off; e.g. 0.80 re-strikes once strike < 80% of spot
+        self.exec_mode = parameter("exec", "touch").strip().lower()
+        self.win_start = parameter("win_start", 630)
+        self.win_end = parameter("win_end", 945)
+        self.step = parameter("step", 45)
+        self.w_max = parameter("w_max", 0.75)
+        self.max_spread = parameter("max_spread", 0.30)
+        if self.exec_mode not in ("touch", "patient"):
+            raise ValueError("hedge_exec must be touch or patient")
+        if not (0 <= self.restrike < self.moneyness or self.restrike == 0):
+            raise ValueError("hedge_restrike must be 0 or below hedge_moneyness")
+        if not (571 <= self.win_start < self.win_end <= 955 and self.step > 0
+                and 0.5 <= self.w_max <= 1 and self.max_spread > 0):
+            raise ValueError("invalid patient-execution window, step, w_max or max_spread")
+        self.mids = {}
+        self.spread_paid = 0.0
+        self.premium_traded = 0.0
         if self.cover not in ("all", "unguarded") or self.proceeds not in ("tbill", "tranche"):
             raise ValueError("hedge_cover must be all or unguarded and hedge_proceeds must be tbill or tranche")
         if self.exit not in ("hold", "fear", "rolldown"):
@@ -111,6 +143,11 @@ class ProtectivePut:
                     reason, replace_put = "roll-down", True
             if reason is None and days < self.roll_dte and calm:
                 reason, replace_put = "roll", True
+            if (reason is None and calm and self.restrike > 0
+                    and float(self.held.id.strike_price) < self.restrike * close):
+                # Keep the deductible: after a rally the held strike has drifted far below spot, so
+                # re-strike at the target moneyness while it is calm (and cheap) to do so.
+                reason, replace_put = "restrike", True
 
         nav = float(a.portfolio.total_portfolio_value)
         exposure = a.book["core"] + {"QLD": 2, "TQQQ": 3}.get(a.lev_mode, 0) * a.book["lev"]
@@ -161,7 +198,14 @@ class ProtectivePut:
         held_quote = fresh_quote(data.quote_bars.get(self.held), now) if self.held is not None else None
         if held_quote is not None:
             self.last_mark_quote = (now, *held_quote)
+        for symbol in self.subscriptions:
+            q = fresh_quote(data.quote_bars.get(symbol), now)
+            if q is not None:
+                self.mids[symbol] = (q[0] + q[1]) / 2
         minute = now.hour * 60 + now.minute
+        if self.exec_mode == "patient":
+            self._patient(data, now, minute, held_quote)
+            return
         if minute > 600 and self.intent is not None and now.date() > self.intent.session:
             self._finish_window()
         intent = self.intent
@@ -172,7 +216,7 @@ class ProtectivePut:
         if a.transactions.get_open_orders():
             return
         if self.held is not None and a.portfolio[self.held].invested:
-            if held_quote is not None and not intent.submitted_sell:
+            if held_quote is not None and not intent.submitted_sell and not intent.submitted_buy:
                 intent.submitted_sell = True
                 self._submit(self.held, -int(a.portfolio[self.held].quantity), held_quote)
         elif intent.buy and not intent.submitted_buy and intent.target > 0:
@@ -191,15 +235,90 @@ class ProtectivePut:
                 self._submit(symbol, quantity, quote)
                 break
 
-    def _submit(self, symbol, quantity, quote):
+    # ------------------------------------------------------------- patient execution
+    def _level(self, minute, urgent):
+        steps = max(1, (self.win_end - self.win_start) // self.step)
+        k = min(steps, max(0, (minute - self.win_start) // self.step))
+        top = 1.0 if urgent else self.w_max
+        return k, 0.5 + (top - 0.5) * k / steps
+
+    def _limit(self, symbol, quantity, quote, w):
         bid, ask = quote
-        limit = ask if quantity > 0 else bid
+        px = bid + w * (ask - bid) if quantity > 0 else ask - w * (ask - bid)
+        tick = float(self.algo.securities[symbol].symbol_properties.minimum_price_variation) or 0.01
+        px = round(round(px / tick) * tick, 4)
+        return min(max(px, bid), ask)
+
+    def _patient(self, data, now, minute, held_quote):
+        a = self.algo
+        intent = self.intent
+        if intent is None or now.date() <= intent.session:
+            return
+        if minute > self.win_end:
+            self._finish_window()
+            return
+        if minute < self.win_start:
+            return
+        if any(o.symbol.security_type != SecurityType.OPTION for o in a.transactions.get_open_orders()):
+            return
+        if intent.submitted_buy and self.pending is None:
+            self.intent = None            # the replacement put was bought: this intent is done
+            return
+        urgent = intent.reason == "expiry sale"
+        k, w = self._level(minute, urgent)
+        if self.pending is not None:
+            if self.pending.cancel_requested or getattr(self.pending, "level", k) >= k:
+                return
+            quote = fresh_quote(data.quote_bars.get(self.pending.symbol), now)
+            if quote is None:
+                return
+            ticket = self.pending.ticket
+            qty = int(ticket.quantity - ticket.quantity_filled)
+            if qty == 0:
+                return
+            fields = UpdateOrderFields()
+            fields.limit_price = self._limit(self.pending.symbol, qty, quote, w)
+            ticket.update(fields)
+            self.pending.level = k
+            self.stats["reprices"] += 1
+            return
+        if self.held is not None and a.portfolio[self.held].invested:
+            if held_quote is not None and not intent.submitted_sell and not intent.submitted_buy:
+                intent.submitted_sell = True
+                self._submit(self.held, -int(a.portfolio[self.held].quantity), held_quote, w, k)
+        elif intent.buy and not intent.submitted_buy and intent.target > 0:
+            capacity = max(0, min(intent.powder + self.bucket, float(a.portfolio.cash) - intent.parked))
+            best = None
+            for symbol in intent.candidates[:4]:
+                quote = fresh_quote(data.quote_bars.get(symbol), now)
+                if quote is None or a.securities[symbol].symbol_properties.contract_multiplier != 100:
+                    continue
+                rel = (quote[1] - quote[0]) / ((quote[0] + quote[1]) / 2)
+                if rel > self.max_spread:
+                    self.stats["wide_quote_skips"] += 1
+                    continue
+                if best is None or rel < best[0]:
+                    best = (rel, symbol, quote)
+            if best is None:
+                return
+            _, symbol, quote = best
+            quantity = min(intent.target, floor(capacity / (100 * quote[1] + 2)))
+            if quantity <= 0 or 2 * quantity < intent.target:
+                intent.cash_blocked = True
+                return
+            intent.submitted_buy = True
+            self._submit(symbol, quantity, quote, w, k)
+
+    def _submit(self, symbol, quantity, quote, w=None, level=0):
+        bid, ask = quote
+        limit = (ask if quantity > 0 else bid) if w is None else self._limit(symbol, quantity, quote, w)
         a = self.algo
         self.pending = SimpleNamespace(symbol=symbol, ticket=None, cancel_requested=False,
-                                       entry=self.intent.reason == "entry", bought=False)
+                                       entry=self.intent.reason == "entry", bought=False, level=level)
         ticket = a.limit_order(symbol, quantity, limit, tag=f"HEDGE {self.intent.reason}")
         self.stats["orders"] += 1
-        a.log(f"[OPT ORDER] {a.time} {self.intent.reason} qty={quantity} {symbol} bid={bid:.2f} ask={ask:.2f}")
+        a.log(f"[OPT ORDER] {a.time} {self.intent.reason} qty={quantity} {symbol} bid={bid:.2f} ask={ask:.2f} "
+              f"limit={limit:.2f}")
         if self.pending is not None:
             self.pending.ticket = ticket
             if ticket.status == OrderStatus.INVALID:
@@ -234,6 +353,10 @@ class ProtectivePut:
             self.net_flow += cash
             self.stats["buy_fills" if quantity > 0 else "sell_fills"] += 1
             self.stats["contracts_bought" if quantity > 0 else "contracts_sold"] += abs(quantity)
+            mid = self.mids.get(event.symbol)
+            if mid is not None:
+                self.spread_paid += quantity * 100 * (float(event.fill_price) - mid)
+            self.premium_traded += abs(quantity) * 100 * float(event.fill_price)
             if quantity > 0:
                 active.bought = True
                 self.held = event.symbol
@@ -251,6 +374,11 @@ class ProtectivePut:
             a.log(f"[OPT FILL] {a.time} qty={quantity} {event.symbol} price={float(event.fill_price):.2f} "
                   f"fee={fee:.2f} cash={cash:.2f} restricted={self.bucket:.2f}")
         if event.status in (OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.INVALID):
+            if active.bought and event.status == OrderStatus.FILLED and self.intent is not None:
+                # The replacement put is bought, so this intent is complete. Without this the opening
+                # window kept running and sold the new put straight back at the bid (a round trip
+                # through the spread), then re-bought it the next day.
+                self.intent = None
             if active.entry and active.bought:
                 # After premium is paid, unused P1 proceeds rejoin the powder.
                 self.stats["restricted_cash_released"] += self.bucket
@@ -262,5 +390,7 @@ class ProtectivePut:
     def report(self):
         a = self.algo
         mark = self.nonspendable_value() - self.bucket
+        a.log(f"[OPT COST] exec={self.exec_mode} spread_paid_vs_mid={self.spread_paid:.2f} "
+              f"premium_traded={self.premium_traded:.2f}")
         a.log(f"[OPT SUMMARY] {dict(sorted(self.stats.items()))} net_cash={self.net_flow:.2f} "
               f"mark={mark:.2f} restricted={self.bucket:.2f} order_pending={self.pending is not None}")
