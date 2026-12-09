@@ -3,7 +3,8 @@
 main.py reads RUN_PARAMETERS first and falls back to QuantConnect project parameters. To rerun any backtest listed
 in README.ipynb, set RUN_PARAMETERS = RUNS["<id>"] and press Backtest. All values are strings, as QC parameters are.
 main.py is the bundle of qc/signals.py, qc/hedge.py and qc/main.py from
-https://github.com/davidwang0116/FearTradeStrategy (rationale/qc_runs/main.py).
+https://github.com/davidwang0116/FearTradeStrategy (quantconnect/QuoteBacked_Rationale/, built by
+tools/build_qc_projects.py).
 """
 
 COMMON = {"start_date": "2012-01-03", "end_date": "2026-12-08", "capital": "1000000",

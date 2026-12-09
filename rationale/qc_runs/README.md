@@ -6,7 +6,7 @@ This closes the item left open in `integration/QUANTCONNECT.md`: full-window pai
 
 ## Setup
 
-- **Project:** QuantConnect "FearTradeStrategy/QuoteBacked_Rationale" (id 40728208, org DUKE_MA585). The project's `main.py` is `rationale/qc_runs/main.py`: the `tools/build_qc_algorithm.py` bundle of `qc/signals.py`, `qc/hedge.py` and `qc/main.py`, reading its parameters from `run_params.py`.
+- **Project:** QuantConnect "FearTradeStrategy/QuoteBacked_Rationale" (id 40728208, org DUKE_MA585). The project's files are in `quantconnect/QuoteBacked_Rationale/`: `main.py` is the bundle of `qc/signals.py`, `qc/hedge.py` and `qc/main.py` (rebuilt by `tools/build_qc_projects.py`), reading its parameters from `run_params.py`.
 - **Engine:** LEAN v2.5.0.0.18319.
 - **Window and money:** 2012-01-03 → 2026-12-08, $1,000,000.
 - **Shared parameters:** `price_mode=raw`, `powder=CASH`, `trace_signals=0`. The put arm adds `overlay=HEDGE12M`, `hedge_exit=hold` and `hedge_proceeds=tbill`.
@@ -120,7 +120,7 @@ While calm, a held put whose strike has fallen below `restrike` × spot is repla
 
 | Path | Contents |
 |---|---|
-| `main.py` | The bundle uploaded to QuantConnect |
+| `../../quantconnect/` | The files uploaded to QuantConnect (moved there on Dec 9) |
 | `results/runs.csv` | Every run: backtest id, QuantConnect statistics, our statistics (full window, 2012–2019, 2020 onward) |
 | `results/put_vs_cash.csv` | Each put vs its control and the same-volatility T-bill blend, price of drawdown, paired bootstrap |
 | `results/option_execution.csv` | `[OPT SUMMARY]` counts from each hedged run's log |

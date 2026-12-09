@@ -48,3 +48,24 @@ def test_rent_rises_with_strike_and_markup():
     r = [rent(m, 365, 0.18, 0.02) for m in (0.75, 0.85, 0.95)]
     assert r[0] < r[1] < r[2]
     assert rent(0.85, 365, 0.18, 0.02, markup=1.25) > r[1]
+
+
+def test_quantconnect_folders_match_qc_source():
+    """quantconnect/*/main.py must be the current build of qc/ (python tools/build_qc_projects.py)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from build_qc_projects import targets
+    for path, text in targets().items():
+        assert path.read_text() == text, f"{path} is stale: run python tools/build_qc_projects.py"
+    for project in ("QuoteBacked_Rationale", "SectorDiversification"):
+        for name in ("main.py", "run_params.py", "README.ipynb"):
+            assert (ROOT / "quantconnect" / project / name).exists()
+
+
+def test_run_params_catalog_is_complete():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rp", ROOT / "quantconnect/QuoteBacked_Rationale/run_params.py")
+    rp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rp)
+    assert {"R1", "R3", "P1", "P2", "F0", "F1", "F2"} <= set(rp.RUNS)
+    assert all(isinstance(v, str) for run in rp.RUNS.values() for v in run.values())
+    assert rp.RUN_PARAMETERS == rp.RUNS["P2"]
