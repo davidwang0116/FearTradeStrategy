@@ -122,6 +122,15 @@ What the search says about the open targets:
 - **Drawdown duration** cannot get under 4 months in 2015–2019 with this strategy. The market's own drawdowns in 2015–16 and 2018–19 lasted longer than that, and a long-only book recovers only as fast as its holdings. The best any setting manages is 8.3 months.
 - **Window B** (SPY −17.9%) has no long-only setting with a positive return. The best is −4.5% (90% equity, all-QQQ, trend guard on, VaR 1.25%), still a negative Sharpe.
 
+## Why some windows miss
+
+[window_diagnostics.py](window_diagnostics.py) measures the market in each window: the share of sessions in fear, VIX, and SPY's and QQQ's own Sharpe ratio and drawdown. It also keeps each fresh account running 6 and 12 months past the window's end, and draws [Figure 15 of the report](../figures/fig_course_windows.png). The [report section](report/section_course_windows.tex) gives the full argument; in short:
+
+- **Window B** is a fear window. Of its sessions, 81% were in fear, and SPY's own Sharpe ratio was −1.79. Twelve months after the window ended, the same account was up 4.1% from its start with the calibrated limits and 7.8% with them off, while SPY was down 3.3%.
+- **Window C** is mostly calm: only 2% of its sessions were in fear. Its miss comes from QQQ trailing SPY (Sharpe 0.18 against 0.61) and from a sell-off in the last week.
+- **In-sample drawdown length.** Both long in-sample drawdowns span fear episodes, and each lost about half as much as SPY. The strategy still recovered more slowly than SPY: its longest drawdown lasted 14.1 months, against 9.0 for SPY.
+- **Limits against the fear-buying.** The VaR limit cuts exposure when volatility rises, which works against buying in fear. After 2020 the calibrated account gained 7.3% in the next year, against 20.2% with the limits off and 31.2% for SPY.
+
 ## Running a course window on QuantConnect
 
 Upload `qc/main.py`, `qc/signals.py`, `qc/hedge.py`, `qc/course_windows.py` and `qc/risk_limits.py` as one project, or bundle them into a single file for the web editor. For the integrated configuration with the calibrated limits:
