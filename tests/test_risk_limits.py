@@ -319,7 +319,8 @@ def test_window_parameter_sets_dates_and_capital(data):
     mod = NS(FearTrancheAccumulator=Algo)
     _, a = h.run_qc(data[1], "2022-04-01", "2022-04-08", dict(window="oos_b"), mod=mod)
     assert seen == dict(start=(2022, 4, 1), end=(2022, 10, 1)) and a.cash0 == CAPITAL == 10_000_000
-    assert set(WINDOWS) == {"IS", "OOS_A", "OOS_B", "OOS_C", "STRESS_2020", "STRESS_2025"}
+    assert set(WINDOWS) == {"IS", "OOS_A", "OOS_B", "OOS_C", "STRESS_2020", "STRESS_2025", "OOS_BLIND"}
+    assert WINDOWS["OOS_BLIND"] == ("2023-03-06", "2023-12-06")
     h.run_qc(data[1], "2022-04-01", "2022-04-08", dict(window="OOS_B", start_date="2022-04-04", capital=5e5), mod=mod)
     assert seen["start"] == (2022, 4, 4) and seen["end"] == (2022, 10, 1)
     with pytest.raises(ValueError, match="window must be one of"):

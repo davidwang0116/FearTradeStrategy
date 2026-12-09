@@ -8,7 +8,8 @@ Part 1, wider limits (2015-2019 only). VaR lookback 63 to 756 sessions, VaR limi
 (dd_equity 30%), and the same stop-loss and daily-loss choices as the first pass: 8,379 runs.
 Part 2, allocation together with the limits (every window, reported). Equity share 60-90%, QQQ share of the core
 50/80/100%, trend guard on or off, VaR limit off to 2.5% at the 252-session lookback, the other limits at their
-calibrated values: 168 settings x 6 windows. The first pass's base is 80% equity, 80% QQQ, trend guard on.
+calibrated values: 168 settings x 7 windows (the blind window included). The first pass's base is 80% equity,
+80% QQQ, trend guard on.
 
 Feasible in-sample means max drawdown above -10% and daily volatility under 1%, the two targets the limits can meet.
 Inputs and the SPY benchmark come from calibrate_limits.load_data(): the panel extended with Yahoo closes to 2026-11-10,

@@ -28,8 +28,8 @@ at least 24 and lower than 20 QQQ sessions ago. Only the core tranche gate chang
 overlay = NONE (default) | HEDGE12M (backtest only). See hedge.py for execution and cash accounting.
 LEAPS remains a separate experimental leverage sleeve.
 
-Course windows (course_windows.py): window = IS | OOS_A | OOS_B | OOS_C | STRESS_2020 | STRESS_2025 sets the dates;
-capital defaults to $10,000,000. start_date, end_date and capital override. Every backtest starts fresh.
+Course windows (course_windows.py): window = IS | OOS_A | OOS_B | OOS_C | STRESS_2020 | STRESS_2025 | OOS_BLIND
+sets the dates; capital defaults to $10,000,000. start_date, end_date and capital override. Every backtest starts fresh.
 Risk limits (risk_limits.py, all 0 = off): lev_stop, max_dd (+ dd_equity, dd_resume), daily_loss, var_limit
 (+ var_window, var_seed). They are evaluated on every daily bar before any order, count the put's delta as QQQ
 exposure when overlay=HEDGE12M, and their state (high-water mark, lock, block, parked money) is saved with the book.

@@ -133,15 +133,19 @@ TEAL, GOLD, SLATE, NAVY, LIGHT = "#00918F", "#B8641A", "#657586", "#203A55", "#E
 
 
 def figure(data, frames):
-    """Six panels, sized for a full-width figure in the report (6.5 in): calibrated, limits off and SPY, fear shaded."""
+    """One panel per window, sized for a full-width figure in the report (6.5 in): calibrated, limits off and SPY,
+    fear shaded. Two columns; with an odd number of windows the spare cell holds the legend."""
     names = {"IS": "In-sample, 2015–2019", "OOS_A": "Out-of-sample A, Jan–Jun 2024",
              "OOS_B": "Out-of-sample B, Apr–Sep 2022", "OOS_C": "Out-of-sample C, May–Oct 2026",
-             "STRESS_2020": "Stress test, Feb–Aug 2020", "STRESS_2025": "Stress test, Apr–Oct 2025"}
+             "STRESS_2020": "Stress test, Feb–Aug 2020", "STRESS_2025": "Stress test, Apr–Oct 2025",
+             "OOS_BLIND": "Blind out-of-sample, Mar–Dec 2023"}
     style = {"font.family": "serif", "font.serif": ["STIXGeneral", "Times New Roman", "DejaVu Serif"],
              "mathtext.fontset": "stix", "figure.facecolor": "white", "axes.facecolor": "white",
              "savefig.facecolor": "white", "axes.edgecolor": SLATE, "xtick.color": SLATE, "ytick.color": SLATE}
     with plt.rc_context(style):
-        fig, axes = plt.subplots(3, 2, figsize=(6.6, 7.4))
+        rows = -(-len(C.WINDOWS) // 2)
+        spare = rows * 2 > len(C.WINDOWS)
+        fig, axes = plt.subplots(rows, 2, figsize=(6.6, 2.05 * rows + (0 if spare else 0.25)))
         for ax, window in zip(axes.flat, C.WINDOWS):
             cal, off = frames[window, "calibrated"], frames[window, "off"]
             idx = cal.index
@@ -168,9 +172,14 @@ def figure(data, frames):
             for side in ("top", "right"):
                 ax.spines[side].set_visible(False)
         handles, labels = axes.flat[0].get_legend_handles_labels()
-        fig.legend(handles, labels, loc="upper center", ncol=4, fontsize=7, frameon=False,
-                   bbox_to_anchor=(0.5, 1.0), handlelength=2.2)
-        fig.tight_layout(rect=(0, 0, 1, 0.965), h_pad=1.0, w_pad=1.2)
+        if spare:
+            axes.flat[-1].axis("off")
+            axes.flat[-1].legend(handles, labels, loc="center", fontsize=7.5, frameon=False, handlelength=2.6)
+            fig.tight_layout(h_pad=1.0, w_pad=1.2)
+        else:
+            fig.legend(handles, labels, loc="upper center", ncol=4, fontsize=7, frameon=False,
+                       bbox_to_anchor=(0.5, 1.0), handlelength=2.2)
+            fig.tight_layout(rect=(0, 0, 1, 1 - 0.26 / (2.05 * rows + 0.25)), h_pad=1.0, w_pad=1.2)
         FIGURES.mkdir(exist_ok=True)
         fig.savefig(FIGURES / "fig_course_windows.png", dpi=220)
         fig.savefig(FIGURES / "fig_course_windows.pdf")

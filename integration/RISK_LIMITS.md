@@ -31,6 +31,9 @@ In live trading the high-water mark, lock, daily-loss block and parked money are
 | `OOS_C` | 2026-05-01 | 2026-11-01 |
 | `STRESS_2020` | 2020-02-01 | 2020-08-31 |
 | `STRESS_2025` | 2025-04-01 | 2025-10-31 |
+| `OOS_BLIND` | 2023-03-06 | 2023-12-06 |
+
+`OOS_BLIND` is the blind out-of-sample window. The course released it after the thresholds below had been calibrated and the other windows reported, so it runs with every parameter unchanged.
 
 Each window is a fresh run: the book, high-water mark and limits start at the start date. Pre-start data only warms up indicators: the fear percentile and its inputs, MA200, the VIX gate and, with `var_seed=1`, the VaR lookback. Holdings and P&L never come from before the start.
 
@@ -84,8 +87,10 @@ Targets: Sharpe ≥ 1.0 in-sample and ≥ 0.6 out-of-sample, max drawdown under 
 | STRESS_2020 | VaR only | 0.87 | −8.4% | 5.5 | 0.62% | 5.0% | 8.9% | 1/1 |
 | STRESS_2025 | off | 2.87 | −4.8% | 0.9 | 0.81% | 26.6% | 22.3% | 1/1 |
 | STRESS_2025 | calibrated | 1.52 | −4.8% | 1.0 | 0.50% | 9.8% | 22.3% | 1/1 |
+| OOS_BLIND | off | 1.63 | −7.8% | 3.9 | 0.75% | 19.7% | 13.7% | 4/4 |
+| OOS_BLIND | calibrated | 1.28 | −3.8% | 3.6 | 0.36% | 9.7% | 13.7% | 4/4 |
 
-SPY is SPY's own total return over the same sessions (see [Local data for the windows](#local-data-for-the-windows)). Rerunning the calibrated thresholds with SPY's own returns in the core moves Sharpe by at most 0.04 in any window. The VaR-only twin matches the calibrated row in the IS, A, C and 2025 windows. [All windows](results/limits_windows.csv) · [All 819 in-sample runs](results/limits_grid.csv)
+SPY is SPY's own total return over the same sessions (see [Local data for the windows](#local-data-for-the-windows)). Rerunning the calibrated thresholds with SPY's own returns in the core moves Sharpe by at most 0.04 in any window. The VaR-only twin matches the calibrated row in the IS, A, C, 2025 and blind windows. [All windows](results/limits_windows.csv) · [All 819 in-sample runs](results/limits_grid.csv)
 
 The limits bring the in-sample and window-B drawdowns and volatility inside their targets, and both stress tests stay under the 15% loss limit. The other targets remain open:
 
@@ -94,10 +99,19 @@ The limits bring the in-sample and window-B drawdowns and volatility inside thei
 - Window B starts close to a peak and never recovers before it ends, so its longest drawdown is almost the whole window. Its Sharpe stays negative because the market fell throughout.
 - Window C misses its Sharpe target: 0.21 against 0.6, and 0.69 up to 2026-09-11, where the local data used to end. The strategy was up 6.5% on October 6 and gave back more than half of that by the end; QQQ fell 3.5% on October 30, the window's last session. No setting in the second pass reaches 0.6 in window C; the best is 0.36.
 - The VaR limit keeps exposure low after volatile periods. That turns the 2020 stress window's +34.4% into +4.3%, and the 2025 window's +26.6% into +9.8%.
-- Against SPY, the calibrated limits trail in five of six windows and lead only in window B. With the limits off the strategy leads in three (B and both stress windows) but misses the drawdown target in-sample and both the drawdown and volatility targets in window B. The guide moves the score by up to 10% for beating or trailing SPY, and lowers it for material misses on the targets. This write-up keeps the limits on, because the targets apply to every window and the drawdown and volatility misses with the limits off are large.
+- Against SPY, the calibrated limits trail in six of seven windows and lead only in window B. With the limits off the strategy leads in four (B, both stress windows and the blind window) but misses the drawdown target in-sample and both the drawdown and volatility targets in window B. The guide moves the score by up to 10% for beating or trailing SPY, and lowers it for material misses on the targets. This write-up keeps the limits on, because the targets apply to every window and the drawdown and volatility misses with the limits off are large.
 - The thresholds depend on the put. In the offline QC harness, which cannot model the put, the same thresholds trip the 7% drawdown limit three times in 2015–2019 and give in-sample Sharpe 0.79 against 0.88 with the limits off. The cloud run uses real put quotes, which the quote audit found about 25% above the model's ask, so it may land between the two.
 
 These are local-model numbers. They use the synthetic QLD path, next-close fills and modeled put prices, and the QuantConnect windows still need to be run in the cloud.
+
+## Blind out-of-sample window
+
+The blind window, 2023-03-06 to 2023-12-06 (192 sessions), was run once with the calibrated thresholds and nothing re-fit. It meets all four out-of-sample targets with the limits on and with them off (table above).
+
+- **A calm, rising market.** Only 1% of sessions were in fear, during the regional-bank failures in March 2023, and VIX peaked at 26.5. QQQ returned 28.9% (Sharpe 1.77) and SPY 13.7% (Sharpe 1.00). The strategy holds its core and waits in this kind of market, as in window A.
+- **Drawdown duration passes narrowly.** Both versions peaked on 2023-07-19 and bottomed on 2023-10-26, as long-term yields rose. The calibrated account was back at its peak on 2023-11-07 (3.6 months), the limits-off account on 2023-11-14 (3.9 months). SPY's own longest drawdown in the window was 4.0 months.
+- **The calibrated account trails SPY by 4.0 points.** On the second session the VaR limit scaled the risky sleeves to 31% of their size, because the 252-session lookback still held the 2022 bear market: the book's VaR was 3.6% against the 1.25% limit. Exposure came back in ten steps, the largest in October 2023 as the October 2022 sessions left the lookback, and averaged 37% against 80% with the limits off. The limits-off account returned 19.7% and led SPY by 6.1 points. It is the stress windows' trade-off again, in a calm window that follows a volatile year.
+- **Blind to the calibration only.** The thresholds never saw 2023, but the strategy's rules were developed on the full 2007–2026 history, which includes it.
 
 ## Second pass: can the limits do better?
 

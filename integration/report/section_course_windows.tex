@@ -1,5 +1,5 @@
 \section{Course Risk Limits and Required Test Windows}\label{sec:course}
-The course evaluates each strategy on fixed QuantConnect windows. Every run starts with \$10{,}000{,}000 and the same parameters, and is compared with SPY and with targets for Sharpe ratio, maximum drawdown, drawdown duration and daily volatility. The guide also requires a stop-loss, a drawdown limit, a daily-loss limit and a 99\% value-at-risk (VaR) limit to be coded into the algorithm. This section describes how those limits were added and how their thresholds were chosen using the in-sample window alone. It then reports the integrated configuration (A+V+P) in every required window and examines why some windows miss their targets. All figures are local-engine simulations with central modeled put prices; the QuantConnect runs of the same windows are outstanding.
+The course evaluates each strategy on fixed QuantConnect windows. Every run starts with \$10{,}000{,}000 and the same parameters, and is compared with SPY and with targets for Sharpe ratio, maximum drawdown, drawdown duration and daily volatility. The guide also requires a stop-loss, a drawdown limit, a daily-loss limit and a 99\% value-at-risk (VaR) limit to be coded into the algorithm. This section describes how those limits were added and how their thresholds were chosen using the in-sample window alone. It then reports the integrated configuration (A+V+P) in every required window and in the blind out-of-sample window, and examines why some windows miss their targets. All figures are local-engine simulations with central modeled put prices; the QuantConnect runs of the same windows are outstanding.
 
 \subsection{Limit design and implementation}
 Table~\ref{tab:risklimits} lists the four limits. They are implemented once, in a module shared by the QuantConnect algorithm and the local engine, so both apply the same arithmetic. Each limit is a run parameter that is off by default. With all of them off, both engines reproduce their earlier results exactly; corrected v2 still gives a Sharpe ratio of 0.707395.
@@ -24,9 +24,9 @@ where $Q_{0.01}$ is the empirical 1\% quantile. When $\mathrm{VaR}_t$ exceeds th
 The limits are evaluated on every daily bar before any order. The drawdown lock, its cut and the daily-loss block come before the strategy's own rules. Restores and VaR cuts come after them and before orders are sent. In live trading, the high-water mark, the lock, the daily-loss block and the money parked by limits are saved with the book, so a restart continues under the same limits. The VaR limit is a volatility-management rule of the kind discussed in Section~\ref{sec:merton}: it holds less equity when recent volatility is high.
 
 \subsection{Test windows and evaluation protocol}
-Table~\ref{tab:coursewindows} lists the required windows. The dates and the starting capital sit in one file, \texttt{qc/course\_windows.py}, and are selected with a single \texttt{window} parameter. The blind out-of-sample window can therefore be run as soon as it is released, by adding an entry or passing \texttt{start\_date} and \texttt{end\_date}. Each window is a fresh account. Data before the start date only warms up indicators: the fear percentile, the 200-day average, the VIX gate and the VaR lookback. Holdings and P\&L never come from before the start.
+Table~\ref{tab:coursewindows} lists the required windows. The dates and the starting capital sit in one file, \texttt{qc/course\_windows.py}, and are selected with a single \texttt{window} parameter. The blind out-of-sample window, March 6 to December 6, 2023, was released after the thresholds had been calibrated and the other windows reported. It was added as one entry, \texttt{OOS\_BLIND}, and run once with every parameter unchanged. Each window is a fresh account. Data before the start date only warms up indicators: the fear percentile, the 200-day average, the VIX gate and the VaR lookback. Holdings and P\&L never come from before the start.
 \begin{table}[htbp]\centering
-\caption{Required test windows and targets.}\label{tab:coursewindows}
+\caption{Required test windows, the blind window and their targets.}\label{tab:coursewindows}
 \begin{tabularx}{\linewidth}{@{}p{.2\linewidth}p{.27\linewidth}rY@{}}\toprule
 Window & Dates & Sessions & Targets\\\midrule
 In-sample & Jan.\ 1, 2015--Jan.\ 1, 2020 & 1,258 & Sharpe $\ge1.0$; max DD $<10\%$; longest DD $<4$ months; daily vol $<1\%$\\
@@ -34,7 +34,8 @@ Out-of-sample A & Jan.\ 1--Jul.\ 1, 2024 & 125 & Sharpe $\ge0.6$; others as in-s
 Out-of-sample B & Apr.\ 1--Oct.\ 1, 2022 & 126 & as A\\
 Out-of-sample C & May 1--Nov.\ 1, 2026 & 127 & as A\\
 Stress: COVID & Feb.\ 1--Aug.\ 31, 2020 & 147 & Loss $<15\%$\\
-Stress: tariff shock & Apr.\ 1--Oct.\ 31, 2025 & 149 & Loss $<15\%$\\\bottomrule
+Stress: tariff shock & Apr.\ 1--Oct.\ 31, 2025 & 149 & Loss $<15\%$\\
+Blind out-of-sample & Mar.\ 6--Dec.\ 6, 2023 & 192 & as A\\\bottomrule
 \end{tabularx}
 \snote{Course guide; \texttt{qc/course\_windows.py}. Stress loss is measured as the maximum drawdown inside the window.}
 \end{table}
@@ -54,15 +55,15 @@ Settings are ranked by the number of in-sample targets met and then by in-sample
 A second search, run after the out-of-sample results had been seen, asked whether anything within reach is clearly better. It covered 8,379 in-sample settings, with VaR lookbacks from 63 to 756 sessions and VaR limits up to 3\%, and 168 allocation-and-VaR combinations in every window. The best in-sample Sharpe among the limits remains 0.99. Allocation changes reach 1.03, a margin well inside the sampling error of a five-year Sharpe ratio, and they worsen window B. The shortest in-sample longest drawdown of any setting is 8.3 months, at a Sharpe ratio near 0.80. The calibrated thresholds were kept.
 
 \subsection{Results by window}
-Table~\ref{tab:courseresults} reports each window with the limits off and with the calibrated thresholds, and Figure~\ref{fig:coursewindows} shows the paths. With the limits on, maximum drawdown and daily volatility meet their targets in every window. Both stress losses stay far inside 15\%, and window A meets every target. The misses are:
+Table~\ref{tab:courseresults} reports each window with the limits off and with the calibrated thresholds, and Figure~\ref{fig:coursewindows} shows the paths. With the limits on, maximum drawdown and daily volatility meet their targets in every window. Both stress losses stay far inside 15\%, and window A and the blind window meet every target. The misses are:
 \begin{itemize}
 \item the in-sample Sharpe ratio (0.99 against 1.0) and the in-sample drawdown duration;
 \item the Sharpe ratio and drawdown duration in window B;
 \item the Sharpe ratio in window C.
 \end{itemize}
-The limits raise the in-sample Sharpe ratio from 0.87 to 0.99, but they lower returns in every window except B and C. The calibrated configuration trails SPY in five of the six windows and leads only in B.
+The limits raise the in-sample Sharpe ratio from 0.87 to 0.99, but they lower returns in every window except B and C. The calibrated configuration trails SPY in six of the seven windows and leads only in B.
 \begin{table}[htbp]\centering\small
-\caption{Integrated configuration in the required windows, limits off and calibrated. Missed targets are marked $^\dagger$.}\label{tab:courseresults}
+\caption{Integrated configuration in the required windows and the blind window, limits off and calibrated. Missed targets are marked $^\dagger$.}\label{tab:courseresults}
 \begin{tabular}{@{}llrrrrrr@{}}\toprule
 Window & Limits & Sharpe & Max DD & Longest DD (mo.) & Daily vol & Return & SPY\\\midrule
 In-sample & off & 0.87$^\dagger$ & $-11.7\%^\dagger$ & 18.2$^\dagger$ & 0.62\% & 57.8\% & 72.9\%\\
@@ -76,14 +77,26 @@ C & off & 0.16$^\dagger$ & $-7.2\%$ & 3.7 & 0.93\% & 2.5\% & 5.4\%\\
 Stress 2020 & off & 2.29 & $-14.5\%$ & 1.8 & 1.47\% & 34.4\% & 8.9\%\\
  & calibrated & 0.80 & $-8.1\%$ & 6.0 & 0.58\% & 4.3\% & 8.9\%\\\addlinespace
 Stress 2025 & off & 2.87 & $-4.8\%$ & 0.9 & 0.81\% & 26.6\% & 22.3\%\\
- & calibrated & 1.52 & $-4.8\%$ & 1.0 & 0.50\% & 9.8\% & 22.3\%\\\bottomrule
+ & calibrated & 1.52 & $-4.8\%$ & 1.0 & 0.50\% & 9.8\% & 22.3\%\\\midrule
+Blind 2023 & off & 1.63 & $-7.8\%$ & 3.9 & 0.75\% & 19.7\% & 13.7\%\\
+ & calibrated & 1.28 & $-3.8\%$ & 3.6 & 0.36\% & 9.7\% & 13.7\%\\\bottomrule
 \end{tabular}
 \snote{\texttt{integration/results/limits\_windows.csv}. Local engine, central modeled put prices, a fresh \$10 million account in each window. Stress windows are judged on loss alone; their other statistics are shown for reference.}
 \end{table}
 \begin{figure}[htbp]\centering
 \includegraphics[width=\linewidth]{figures/fig_course_windows.pdf}
-\caption{Cumulative return in each required window: calibrated limits, limits off and SPY. Shaded sessions have a composite fear percentile of at least 0.80, the strategy's tranche threshold. Source: \texttt{integration/window\_diagnostics.py}.}\label{fig:coursewindows}
+\caption{Cumulative return in each required window and the blind window: calibrated limits, limits off and SPY. Shaded sessions have a composite fear percentile of at least 0.80, the strategy's tranche threshold. Source: \texttt{integration/window\_diagnostics.py}.}\label{fig:coursewindows}
 \end{figure}
+
+\subsection{Blind out-of-sample window}\label{sec:blind}
+The blind window runs from March 6 to December 6, 2023 (192 sessions). It was released after the thresholds had been fixed and the other windows reported, and it was run once, with the same \$10 million and every parameter unchanged. Nothing was re-fit. With the calibrated limits the strategy meets all four out-of-sample targets: a Sharpe ratio of 1.28, a maximum drawdown of 3.8\%, a longest drawdown of 3.6 months and daily volatility of 0.36\%. With the limits off it meets them as well, with a Sharpe ratio of 1.63, a maximum drawdown of 7.8\%, a longest drawdown of 3.9 months and daily volatility of 0.75\% (Table~\ref{tab:courseresults}).
+
+The window is a calm, rising market. Fear covered 1\% of sessions, during the regional-bank failures in March 2023, and VIX peaked at 26.5. QQQ returned 28.9\% with a Sharpe ratio of 1.77, and SPY 13.7\% with 1.00 (Table~\ref{tab:regimes}). This is the regime in which the strategy is designed to hold its core and wait, and the result agrees with window A. Two qualifications apply.
+\begin{itemize}
+\item The drawdown-duration target is met narrowly. Both versions peaked on July 19 and reached their low on October 26, as long-term yields rose. The calibrated account regained its peak on November 7 (3.6 months) and the limits-off account on November 14 (3.9 months). SPY's own longest drawdown in the window lasted 4.0 months.
+\item The calibrated account returned 9.7\%, against 13.7\% for SPY. On the second session the VaR limit scaled the risky sleeves to 31\% of their size: the 252-session lookback still held the 2022 bear market, and the book's VaR was 3.6\% against a limit of 1.25\%. Exposure came back in ten steps, the largest in October 2023 as the volatile October 2022 sessions left the lookback, and averaged 37\%, against 80\% with the limits off. The limits-off account returned 19.7\% and led SPY by 6.1 percentage points. This is the cost of the limits seen in the stress windows, here in a calm window that follows a volatile year.
+\end{itemize}
+The thresholds never saw 2023, but the strategy's rules were developed on the full 2007--2026 history, which contains it. The window is blind to the calibration, not to the research as a whole.
 
 \subsection{Why some windows miss: market regime and the timing of fear}
 The strategy is designed as a long-horizon accumulator. It keeps a reserve while markets are calm, adds exposure when fear is extreme, and expects to be paid as fear recedes. A six-month window observes only part of that cycle. A window that falls inside a fear episode, or ends as one begins, records the cost of holding risk through the decline. It does not record the recovery that the accumulation is meant to capture. Section~\ref{sec:merton} supplies the mechanism: in fear, forward variance rises much more than forward return (Table~\ref{tab:mertonfear}). A window dominated by fear is therefore a low-Sharpe window for any portfolio that holds equity through it, SPY included.
@@ -99,7 +112,8 @@ A & 0\% & 0\% & 19.2 & 0.11 & 2.44 & $-5.4\%$ & 2.21 & 63\%\\
 B & 81\% & 68\% & 34.8 & 0.99 & $-1.79$ & $-21.1\%$ & $-1.72$ & 27\%\\
 C & 2\% & 0\% & 22.2 & 0.82 & 0.61 & $-4.5\%$ & 0.18 & 52\%\\
 Stress 2020 & 18\% & 79\% & 82.7 & 0.25 & 0.55 & $-33.7\%$ & 1.38 & 27\%\\
-Stress 2025 & 11\% & 15\% & 52.3 & 0.32 & 1.47 & $-12.1\%$ & 1.89 & 32\%\\\bottomrule
+Stress 2025 & 11\% & 15\% & 52.3 & 0.32 & 1.47 & $-12.1\%$ & 1.89 & 32\%\\
+Blind 2023 & 1\% & 3\% & 26.5 & 0.24 & 1.00 & $-10.0\%$ & 1.77 & 37\%\\\bottomrule
 \end{tabular}
 \snote{\texttt{integration/results/window\_regimes.csv}. Fear sessions have a composite percentile of at least 0.80. Exposure is equity as a share of NAV, with QLD counted at twice its value and before the put's delta.}
 \end{table}
@@ -137,4 +151,4 @@ Recovery was slower than the market's, however. SPY's longest in-sample drawdown
 \end{itemize}
 The limits trade part of the strategy's long-horizon return for the short-window drawdown and volatility targets. Tables~\ref{tab:courseresults} and~\ref{tab:afterwards} quantify that trade. The trade is consistent with Section~\ref{sec:merton}: lowering exposure in high-variance states raises the Sharpe ratio, while the contrarian purchases add return.
 
-\validationnote{These are local-model results. The thresholds were calibrated with modeled put prices, but on historical quotes the put does not raise the full-window Sharpe ratio (Section~\ref{sec:qcfull}). In the offline QuantConnect harness, which cannot hold the put, the same thresholds trip the drawdown limit three times in 2015--2019 and lower the in-sample Sharpe ratio to 0.79 (0.88 with the limits off). The six windows must be rerun on QuantConnect before the thresholds are final. The second search and the explanations in this section were produced after the out-of-sample windows had been seen. The VaR lookback is warmed with pre-start ETF returns; a stricter reading, in which only the fear percentile uses pre-start data, is available as \texttt{var\_seed=0}. Window C after September 11, 2026 rests on Yahoo Finance closes fetched on December 9, 2026.}
+\validationnote{These are local-model results. The thresholds were calibrated with modeled put prices, but on historical quotes the put does not raise the full-window Sharpe ratio (Section~\ref{sec:qcfull}). In the offline QuantConnect harness, which cannot hold the put, the same thresholds trip the drawdown limit three times in 2015--2019 and lower the in-sample Sharpe ratio to 0.79 (0.88 with the limits off). The seven windows, the blind window included, must be rerun on QuantConnect before the thresholds are final. The second search and the explanations in this section were produced after the out-of-sample windows had been seen. The VaR lookback is warmed with pre-start ETF returns; a stricter reading, in which only the fear percentile uses pre-start data, is available as \texttt{var\_seed=0}. Window C after September 11, 2026 rests on Yahoo Finance closes fetched on December 9, 2026.}
