@@ -1,8 +1,8 @@
-pair,put_run,control_run,vol_match_k,blend_sharpe,blend_cagr,blend_maxdd,put_price_of_drawdown,cash_price_of_drawdown,dsharpe_put_minus_control,dsharpe_lb5,dsharpe_ub95,dsharpe_2020_on,dsharpe_2020_on_lb5
-v2 put 85,R2,R1,0.822,0.949,0.1116,-0.219,0.371,0.444,-0.0245,-0.1299,0.0687,0.0285,-0.0903
-v2 put 80,R9,R1,0.861,0.949,0.1160,-0.229,0.379,0.446,0.0037,-0.0591,0.0670,0.0046,-0.0898
-v2 put 85 cap 0.15,R7,R1,0.815,0.949,0.1108,-0.217,0.391,0.444,-0.0276,-0.1320,0.0639,0.0191,-0.0950
-A+V put 75,R8,R3,0.880,0.982,0.1262,-0.246,1.457,0.458,0.0017,-0.0571,0.0568,-0.0077,-0.0871
-A+V put 80,R5,R3,0.853,0.982,0.1228,-0.239,0.457,0.457,0.0090,-0.0868,0.1135,0.0112,-0.1375
-A+V put 85,R4,R3,0.842,0.982,0.1214,-0.236,0.391,0.456,-0.0309,-0.1299,0.0590,0.0373,-0.0763
-A+V put 90,R6,R3,0.819,0.982,0.1187,-0.230,1.544,0.455,-0.1104,-0.2739,0.0001,-0.0218,-0.1424
+pair,status,put_run,control_run,vol_match_k,blend_sharpe,blend_cagr,blend_maxdd,put_price_of_drawdown,cash_price_of_drawdown,dsharpe_put_minus_control,dsharpe_lb5,dsharpe_ub95,dsharpe_2020_on,dsharpe_2020_on_lb5
+v2 put 85,superseded: original hedge round-trip bug,R2,R1,0.822,0.949,0.1116,-0.219,0.371,0.444,-0.0245,-0.1299,0.0687,0.0285,-0.0903
+v2 put 80,superseded: original hedge round-trip bug,R9,R1,0.861,0.949,0.116,-0.229,0.379,0.446,0.0037,-0.0591,0.067,0.0046,-0.0898
+v2 put 85 cap 0.15,superseded: original hedge round-trip bug,R7,R1,0.815,0.949,0.1108,-0.217,0.391,0.444,-0.0276,-0.132,0.0639,0.0191,-0.095
+A+V put 75,superseded: original hedge round-trip bug,R8,R3,0.88,0.982,0.1262,-0.246,1.457,0.458,0.0017,-0.0571,0.0568,-0.0077,-0.0871
+A+V put 80,superseded: original hedge round-trip bug,R5,R3,0.853,0.982,0.1228,-0.239,0.457,0.457,0.009,-0.0868,0.1135,0.0112,-0.1375
+A+V put 85,superseded: original hedge round-trip bug,R4,R3,0.842,0.982,0.1214,-0.236,0.391,0.456,-0.0309,-0.1299,0.059,0.0373,-0.0763
+A+V put 90,superseded: original hedge round-trip bug,R6,R3,0.819,0.982,0.1187,-0.23,1.544,0.455,-0.1104,-0.2739,0.0001,-0.0218,-0.1424

@@ -21,10 +21,18 @@ The nine ETFs all trade from 1998, so every mode has the same 2012-2026 window. 
 are left out to keep the window equal; their stocks sit in XLF/XLK/XLY before those launches.
 """
 
+try:                                   # optional: a run_params.py file in the QC project fixes a run's parameters
+    from run_params import RUN_PARAMETERS
+except ImportError:
+    RUN_PARAMETERS = {}
+
 SECTORS = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"]
 
 
 class SectorDiversification(QCAlgorithm):
+
+    def get_parameter(self, name):
+        return RUN_PARAMETERS.get(name) or super().get_parameter(name)
 
     def initialize(self):
         start = datetime.fromisoformat(self.get_parameter("start_date") or "2012-01-03")
