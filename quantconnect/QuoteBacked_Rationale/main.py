@@ -165,6 +165,183 @@ def seed_composite(close, vxn, allow_short=False):
     return comp
 
 
+"""MATH 585 test windows and starting capital: the one place to set backtest dates and capital.
+
+qc/main.py reads the QC parameter `window` (for example OOS_B) and falls back to WINDOW below; the `start_date`,
+`end_date` and `capital` parameters still override. integration/calibrate_limits.py uses the same table.
+Each window is a fresh run: the book, high-water mark and limits start empty at the start date. Data before the start
+only warms up the signals (fear percentile and its inputs, MA200, VIX gate) and, with var_seed=1, the VaR lookback.
+OOS_BLIND was released after the thresholds were calibrated on IS; it runs with the same parameters, nothing re-fit.
+"""
+CAPITAL = 10_000_000
+
+WINDOWS = {
+    "IS": ("2015-01-01", "2020-01-01"),            # in-sample: the only window used to calibrate thresholds
+    "OOS_A": ("2024-01-01", "2024-07-01"),
+    "OOS_B": ("2022-04-01", "2022-10-01"),
+    "OOS_C": ("2026-05-01", "2026-11-01"),
+    "STRESS_2020": ("2020-02-01", "2020-08-31"),
+    "STRESS_2025": ("2025-04-01", "2025-10-31"),
+    "OOS_BLIND": ("2023-03-06", "2023-12-06"),     # blind out-of-sample window, released after the calibration
+}
+
+WINDOW = ""    # default when the `window` parameter is empty; "" keeps start_year/start_date
+
+
+def window_dates(name):
+    """(start, end) ISO dates of a course window; "" returns (None, None)."""
+    key = (name or "").strip().upper()
+    if not key:
+        return None, None
+    if key not in WINDOWS:
+        raise ValueError(f"window must be one of {', '.join(WINDOWS)}, not {name!r}")
+    return WINDOWS[key]
+
+
+"""Risk limits required by the MATH 585 project guide, shared by qc/main.py and research/strategy.py.
+
+Pure numpy (no LEAN imports), so the QuantConnect algorithm and the local engine fire on the same arithmetic.
+Every limit is 0 (off) by default; with all of them off neither engine changes a single trade.
+
+  lev_stop    stop-loss on the leverage sleeve: sell it when it is down lev_stop from what it cost (on top of the 60%
+              take-profit and the 378-session time stop)
+  max_dd      portfolio drawdown limit: once NAV <= (1 - max_dd) x its high-water mark, sell the leverage sleeve and cut
+              equity, net of the put's delta, to dd_equity (the neutral 70/30 mix or lower); fear tranches, leverage
+              buys and re-buys stay suspended until the drawdown is back within dd_resume (default max_dd / 2)
+  daily_loss  a one-day NAV loss of at least daily_loss blocks every purchase planned at that close (tranche, leverage
+              buy, re-investment, restore, trend re-entry); sales still go ahead
+  var_limit   99% one-day historical VaR, i.e. today's weights applied to the last var_window daily returns, must stay at
+              or below var_limit x equity. Once VaR is above the limit the risky sleeves (core, live trend half,
+              leverage) are scaled down together to VAR_TARGET x the limit; purchases only use room up to that target.
+              The 10% band keeps a VaR that hovers near the limit from trading every day.
+
+Money a limit moves out of equity is remembered ("parked"); once purchases are allowed again and VaR has room it is put
+back into the core basket. A greed trim clears the memory, because the strategy itself wants the neutral mix then.
+"""
+import numpy as np
+
+LEVEL = 0.99          # one-day VaR confidence
+MIN_RETURNS = 60      # VaR is not evaluated on fewer daily returns
+MIN_TRADE = 0.001     # the strategy's smallest sleeve change (fraction of NAV)
+VAR_TARGET = 0.90     # VaR cuts go down to, and purchases go up to, this share of var_limit
+RESTORE_MIN = 0.01    # parked money goes back in steps of at least 1% of NAV (or all of it, if less is parked)
+
+
+def historical_var(pnl, level=LEVEL):
+    """One-day historical VaR as a positive fraction of equity: minus the (1 - level) quantile of the simulated P&L."""
+    pnl = np.asarray(pnl, dtype=float)
+    pnl = pnl[np.isfinite(pnl)]
+    if len(pnl) < MIN_RETURNS:
+        return 0.0
+    return max(-float(np.quantile(pnl, 1 - level)), 0.0)
+
+
+def largest_fraction(var_at, limit, steps=30):
+    """Largest t in [0, 1] with var_at(t) <= limit, for var_at non-decreasing in t; 0 when even t = 0 breaks it."""
+    if var_at(1.0) <= limit:
+        return 1.0
+    if var_at(0.0) > limit:
+        return 0.0
+    lo, hi = 0.0, 1.0
+    for _ in range(steps):
+        mid = (lo + hi) / 2
+        if var_at(mid) <= limit:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def scale_to_limit(risky_pnl, other_pnl, limit):
+    """Factor k for the risky sleeves so that VaR(k x risky + other) <= limit (1 = no cut)."""
+    a, b = np.asarray(risky_pnl, float), np.asarray(other_pnl, float)
+    return largest_fraction(lambda k: historical_var(k * a + b), limit)
+
+
+def restore_step(parked, affordable):
+    """Parked money (fractions of NAV) to put back now, given how much of it VaR affords: 0 below the RESTORE_MIN step."""
+    return affordable if affordable > MIN_TRADE and affordable >= min(parked, RESTORE_MIN) - 1e-12 else 0.0
+
+
+def room(base_pnl, add_pnl, limit):
+    """Share of a planned purchase (its P&L per unit is add_pnl) that keeps VaR(base + share x add) <= limit."""
+    a, b = np.asarray(add_pnl, float), np.asarray(base_pnl, float)
+    return largest_fraction(lambda t: historical_var(b + t * a), limit)
+
+
+class RiskState:
+    """Thresholds plus the state the limits carry from bar to bar (high-water mark, drawdown lock, daily-loss block,
+    parked money). to_dict/from_dict let qc/main.py keep it in the ObjectStore across live restarts."""
+
+    PERSIST = ("hwm", "last_nav", "locked", "blocked_on", "parked")
+
+    def __init__(self, lev_stop=0.0, max_dd=0.0, dd_equity=0.70, dd_resume=None, daily_loss=0.0, var_limit=0.0,
+                 var_window=252):
+        dd_resume = max_dd / 2 if dd_resume is None else dd_resume
+        values = (lev_stop, max_dd, dd_equity, dd_resume, daily_loss, var_limit)
+        if not (all(np.isfinite(v) for v in values) and 0 <= lev_stop < 1 and 0 <= max_dd < 1
+                and 0 <= dd_equity <= 1 and 0 <= dd_resume <= max_dd and 0 <= daily_loss < 1
+                and 0 <= var_limit < 1 and int(var_window) == var_window and var_window >= MIN_RETURNS):
+            raise ValueError("risk limits: lev_stop, max_dd, daily_loss and var_limit must be in [0, 1), dd_equity in "
+                             f"[0, 1], dd_resume in [0, max_dd] and var_window >= {MIN_RETURNS} sessions")
+        self.lev_stop, self.max_dd, self.dd_equity, self.dd_resume = lev_stop, max_dd, dd_equity, dd_resume
+        self.daily_loss, self.var_limit, self.var_window = daily_loss, var_limit, int(var_window)
+        self.hwm = self.last_nav = self.blocked_on = None
+        self.locked = self.blocked = False
+        self.parked = self.last_ret = 0.0
+
+    @property
+    def active(self):
+        return any(v > 0 for v in (self.lev_stop, self.max_dd, self.daily_loss, self.var_limit))
+
+    @property
+    def buys_allowed(self):
+        return not (self.locked or self.blocked)
+
+    @property
+    def var_target(self):
+        return VAR_TARGET * self.var_limit
+
+    def drawdown(self, nav):
+        return nav / self.hwm - 1 if self.hwm else 0.0
+
+    def lev_stopped(self, gain):
+        return self.lev_stop > 0 and gain <= -self.lev_stop
+
+    def equity_cap(self, core_target):
+        """Equity (net of the put's delta) allowed after a drawdown breach: dd_equity, never above the neutral mix."""
+        return min(self.dd_equity, core_target)
+
+    def update(self, nav, session):
+        """Close of `session` with portfolio value `nav`: move the high-water mark, set the daily-loss block and the
+        drawdown lock. Returns "lock" or "unlock" when the drawdown state changes, else None."""
+        ret = self.last_ret = nav / self.last_nav - 1 if self.last_nav else 0.0
+        self.last_nav = nav
+        self.hwm = nav if self.hwm is None else max(self.hwm, nav)
+        if self.daily_loss > 0 and ret <= -self.daily_loss:
+            self.blocked_on = str(session)
+        self.blocked = self.blocked_on == str(session)        # a restart inside the session keeps the block
+        if self.max_dd <= 0:
+            return None
+        dd = self.drawdown(nav)
+        if not self.locked and dd <= -self.max_dd:
+            self.locked = True
+            return "lock"
+        if self.locked and dd > -self.dd_resume:
+            self.locked = False
+            return "unlock"
+        return None
+
+    def to_dict(self):
+        return {k: getattr(self, k) for k in self.PERSIST}
+
+    def restore(self, saved):
+        for k in self.PERSIST:
+            if k in saved:
+                setattr(self, k, saved[k])
+        self.parked = float(self.parked or 0.0)
+
+
 """Protective-put execution on LEAN minute quotes.
 
 An after-close signal selects candidate symbols. A fresh quote during the next
@@ -197,6 +374,15 @@ def fresh_quote(bar, now):
         return None
     bid, ask = float(bar.bid.close), float(bar.ask.close)
     return (bid, ask) if 0 < bid <= ask and isfinite(ask) else None
+
+
+def put_delta(spot, strike, days, vol, rate=0.03):
+    """Black-Scholes put delta, used when the held put has no recent two-sided quote."""
+    if not (spot > 0 and strike > 0 and vol > 0):
+        return 0.0
+    time = max(days, 1) / 365
+    d1 = (log(spot / strike) + (rate + vol * vol / 2) * time) / (vol * sqrt(time))
+    return (1 + erf(d1 / sqrt(2))) / 2 - 1
 
 
 def implied_put_delta(spot, strike, days, mid):
@@ -279,6 +465,24 @@ class ProtectivePut:
     def nonspendable_value(self):
         mark = float(self.algo.portfolio[self.held].holdings_value) if self.held is not None else 0.0
         return mark + self.bucket
+
+    def delta_dollars(self, spot, vol):
+        """Dollar delta of the held puts (<= 0), which the risk limits count as QQQ exposure. Implied from the last
+        two-sided mark when there is one, else Black-Scholes at `vol`."""
+        if self.held is None:
+            return 0.0
+        quantity = float(self.algo.portfolio[self.held].quantity)
+        if not quantity:
+            return 0.0
+        strike = float(self.held.id.strike_price)
+        days = (self.held.id.date.date() - self.algo.time.date()).days
+        delta = None
+        if self.last_mark_quote is not None:
+            _, bid, ask = self.last_mark_quote
+            delta = implied_put_delta(spot, strike, days, (bid + ask) / 2)
+        if delta is None:
+            delta = put_delta(spot, strike, days, vol)
+        return quantity * 100 * spot * delta
 
     def plan(self, session, close, p, recede):
         """Create one intent once the equity decisions for this close are known."""
@@ -590,9 +794,15 @@ tranche_signal = COMPOSITE (default) | VIX_EASING | OFF. VIX_EASING requires a V
 at least 24 and lower than 20 QQQ sessions ago. Only the core tranche gate changes.
 overlay = NONE (default) | HEDGE12M (backtest only). See hedge.py for execution and cash accounting.
 LEAPS remains a separate experimental leverage sleeve.
+
+Course windows (course_windows.py): window = IS | OOS_A | OOS_B | OOS_C | STRESS_2020 | STRESS_2025 | OOS_BLIND
+sets the dates; capital defaults to $10,000,000. start_date, end_date and capital override. Every backtest starts fresh.
+Risk limits (risk_limits.py, all 0 = off): lev_stop, max_dd (+ dd_equity, dd_resume), daily_loss, var_limit
+(+ var_window, var_seed). They are evaluated on every daily bar before any order, count the put's delta as QQQ
+exposure when overlay=HEDGE12M, and their state (high-water mark, lock, block, parked money) is saved with the book.
 """
 import json
-from collections import deque
+from collections import Counter, deque
 from datetime import datetime, timedelta
 from math import isfinite
 
@@ -640,10 +850,11 @@ class FearTrancheAccumulator(QCAlgorithm):
     def initialize(self):
         start_year = _p(self, "start_year", 2011, int)
         end_year = _p(self, "end_year", 0, int)
-        start = datetime.fromisoformat(self.get_parameter("start_date") or f"{start_year:04d}-01-01")
-        end_text = self.get_parameter("end_date") or (f"{end_year:04d}-12-31" if end_year else "")
+        window_start, window_end = window_dates(self.get_parameter("window") or WINDOW)
+        start = datetime.fromisoformat(self.get_parameter("start_date") or window_start or f"{start_year:04d}-01-01")
+        end_text = self.get_parameter("end_date") or window_end or (f"{end_year:04d}-12-31" if end_year else "")
         end = datetime.fromisoformat(end_text) if end_text else None
-        capital = _p(self, "capital", 100_000)
+        capital = _p(self, "capital", CAPITAL)
         if (end is not None and end < start) or not isfinite(capital) or capital <= 0:
             raise ValueError("the end date must follow the start date and capital must be positive")
         self.set_start_date(start.year, start.month, start.day)
@@ -701,6 +912,18 @@ class FearTrancheAccumulator(QCAlgorithm):
         self.audit_dates = set((self.get_parameter("audit_dates") or "").split(","))
         self.trace_signals = _p(self, "trace_signals", 1, int) == 1
 
+        # ---- risk limits (MATH 585 guide): every threshold 0 = off, so default runs trade exactly as before ----
+        max_dd = _p(self, "max_dd", 0.0)
+        self.risk = RiskState(lev_stop=_p(self, "lev_stop", 0.0), max_dd=max_dd,
+                              dd_equity=_p(self, "dd_equity", 0.70), dd_resume=_p(self, "dd_resume", max_dd / 2),
+                              daily_loss=_p(self, "daily_loss", 0.0), var_limit=_p(self, "var_limit", 0.0),
+                              var_window=_p(self, "var_window", 252, int))
+        self.var_seed = _p(self, "var_seed", 1, int)
+        if self.var_seed not in (0, 1):
+            raise ValueError("var_seed must be 0 (VaR from in-window returns only) or 1 (pre-start returns warm it up)")
+        self.risk_stats = Counter()
+        self.var_R, self.var_last = None, float("nan")
+
         mode = (self.get_parameter("sleeves") or "BASKET").upper()
         if mode not in ("BASKET", "HEADLINE"):
             raise ValueError(f"sleeves must be BASKET or HEADLINE, not {mode!r}")
@@ -745,6 +968,7 @@ class FearTrancheAccumulator(QCAlgorithm):
         self.pending_daily = self.latest_vix = None
         if self.lev_mode == "LEAPS":
             self._init_leaps()
+        self._seed_var()
 
         # ---- seed signal history (no look-ahead: history ends before start) ----
         # The percentile ranks today's composite against EVERY value since 2000, as research does
@@ -831,6 +1055,8 @@ class FearTrancheAccumulator(QCAlgorithm):
 
     def _on_daily(self, t, close, vbar, vix_bar):
         self.px_hist.append((pd.Timestamp(t), close))
+        if self.risk.var_limit > 0:
+            self.var_closes.append([float(self.securities[s].price) for s in self.var_syms])
         vix_close = float(vix_bar.close) if vix_bar is not None else float("nan")
         self.vix_history.append(vix_close)
         self.data_missing["vix"] += vix_bar is None
@@ -870,40 +1096,54 @@ class FearTrancheAccumulator(QCAlgorithm):
                 new_book = False
             else:
                 self._init_book()
+        powder_before = self.book["powder"]
         if not new_book:                       # the opening orders have not filled yet on the first bar
             if self.headline:
                 self._drift_headline()
             else:
                 self._drift_book()
+        if self.risk.parked > 0:               # parked money sits in powder and earns what powder earns
+            grow = self.book["powder"] / powder_before if powder_before > 0 else 0.0
+            self.risk.parked = min(self.risk.parked * grow, self.book["powder"])
         changed = False
         why = []
+
+        # risk limits: evaluated on every bar before any order (see risk_limits.py)
+        if self.risk.active:
+            changed |= self._risk_open(t, nav, why)
+        buys = self.risk.buys_allowed
 
         # leverage exit (gain on what the position actually cost: average fill price x quantity)
         if self.book["lev"] > 0:
             self.lev_days += 1
             cost = self._lev_cost()
             gain = self._lev_value() / cost - 1 if cost > 0 else 0.0
-            if (p <= self.lev_exit_p and close > ma200) or gain >= self.lev_tp or self.lev_days >= self.lev_max_days:
+            rule = (p <= self.lev_exit_p and close > ma200) or gain >= self.lev_tp or self.lev_days >= self.lev_max_days
+            if rule or self.risk.lev_stopped(gain):
                 self.book["powder"] += self.book["lev"]
                 self.book["lev"] = 0.0
                 self.lev_days = 0
                 excess = self.book["powder"] - (1 - self.core_target)
                 if excess > 0:
-                    self.book["powder"] -= excess
-                    self._buy_core(excess)
-                changed = True; why.append(f"lev exit {gain:+.0%}")
+                    amt = self._affordable(excess, "core") if buys else 0.0
+                    self.book["powder"] -= amt
+                    self._buy_core(amt)
+                    self.risk.parked += excess - amt      # re-bought once purchases are allowed again
+                if not rule:
+                    self.risk_stats["lev_stops"] += 1
+                changed = True; why.append(f"lev {'exit' if rule else 'stop'} {gain:+.0%}")
         # tranche buy
-        if self._tranche_allowed(p) and self.i - self.last_tranche_i >= self.tranche_gap and \
+        if buys and self._tranche_allowed(p) and self.i - self.last_tranche_i >= self.tranche_gap and \
                 (close <= self.tranche_step * self.last_tranche_px or self.i - self.last_tranche_i > 126):
-            amt = min(self.tranche, self.book["powder"])
+            amt = self._affordable(min(self.tranche, self.book["powder"]), "core")
             if amt > 0.001:
                 self.book["powder"] -= amt; self._buy_core(amt)
                 self.last_tranche_i, self.last_tranche_px = self.i, close
                 changed = True; why.append(f"tranche {amt:.1%}")
         # leverage entry
-        if self.lev_mode != "NONE" and not np.isnan(p) and p >= self.lev_p and recede \
+        if buys and self.lev_mode != "NONE" and not np.isnan(p) and p >= self.lev_p and recede \
                 and self.book["lev"] < self.lev_cap and self.book["powder"] > 0.001:
-            amt = min(self.lev_size, self.lev_cap - self.book["lev"], self.book["powder"])
+            amt = self._affordable(min(self.lev_size, self.lev_cap - self.book["lev"], self.book["powder"]), "lev")
             if amt > 0.001:
                 self.book["powder"] -= amt; self.book["lev"] += amt
                 changed = True; why.append(f"lev buy {amt:.1%}")
@@ -918,13 +1158,16 @@ class FearTrancheAccumulator(QCAlgorithm):
                 self.book["core"] *= 1 - k; self.book["trend"] *= 1 - k
                 self.core_parts = {t: x * (1 - k) for t, x in self.core_parts.items()}
                 self.last_trim_i = self.i; self.last_tranche_px = float("inf")
+                self.risk.parked = 0.0                    # greed: the strategy itself wants the neutral mix now
                 changed = True; why.append(f"greed trim {over:.1%}")
-        # trend guard
+        # trend guard (re-entry is a purchase: a daily-loss block defers it)
         if self.trend_guard:
             want = close >= self.trend_band * ma200
-            if want != self.trend_on:
+            if want != self.trend_on and (not want or not self.risk.blocked):
                 self.trend_on = want
                 changed = True; why.append("trend " + ("on" if want else "off"))
+        if self.risk.active:
+            changed |= self._risk_close(why)
 
         if self.trace_signals:
             self.log(f"[SIGNAL] {t} close={close:.2f} comp={comp:.2f} p={p:.3f} recede={recede} book={self._fmt()}")
@@ -939,6 +1182,147 @@ class FearTrancheAccumulator(QCAlgorithm):
             self.hedge.plan(t, close, p, recede)
         if self.live_mode:
             self._save_state(t)
+
+    # ------------------------------------------------------------------ risk limits (MATH 585 guide)
+    def _seed_var(self):
+        """Daily closes of every traded ETF for the VaR simulation. var_seed=1 warms the lookback up with pre-start
+        closes (market data only, like the fear percentile); var_seed=0 waits for MIN_RETURNS in-window returns."""
+        self.var_syms = sorted(self.equity_symbols, key=str)
+        self.var_closes = deque(maxlen=self.risk.var_window + 1)
+        if self.risk.var_limit <= 0 or not self.var_seed:
+            return
+        n = self.risk.var_window + 1
+        closes = pd.DataFrame({str(s): close_series(self.history([s], n + 10, Resolution.DAILY), s,
+                                                    midnight=self.midnight_bars) for s in self.var_syms}).dropna()
+        for row in closes.to_numpy()[-n:]:
+            self.var_closes.append([float(x) for x in row])
+        self.log(f"[PROBE] VaR lookback seeded with {len(self.var_closes)} closes of {[str(s) for s in self.var_syms]}")
+
+    def _var_returns(self):
+        if len(self.var_closes) <= MIN_RETURNS:
+            return None
+        px = np.asarray(self.var_closes, dtype=float)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return px[1:] / px[:-1] - 1
+
+    def _put_exposure(self):
+        """The protective put as a fraction of NAV of QQQ exposure (its dollar delta, <= 0); 0 without the overlay."""
+        nav = self.portfolio.total_portfolio_value
+        if self.hedge is None or nav <= 0:
+            return 0.0
+        vol = self.vxn_hist[-1][1] / 100 if self.vxn_hist else 0.25
+        return self.hedge.delta_dollars(self.px_hist[-1][1], vol) / nav
+
+    def _weights(self):
+        """(risky, other) book weights over var_syms as fractions of NAV. Risky = core, live trend half and leverage;
+        other = bills (powder and parked trend money) and the put, entered as its delta on QQQ."""
+        risky, other = dict.fromkeys(self.var_syms, 0.0), dict.fromkeys(self.var_syms, 0.0)
+        trend = self.book["trend"] if self.trend_on else 0.0
+        if self.headline:
+            for t, s in self.core_syms.items():
+                risky[s] += self.core_parts[t]
+            risky[self.qqq] += trend
+        else:
+            for t, s in self.core_syms.items():
+                risky[s] += (self.book["core"] + trend) * self.core_w[t]
+        if self.lev_sym is not None:
+            risky[self.lev_sym] += self.book["lev"]
+        elif self.lev_mode == "LEAPS":
+            risky[self.qqq] += 2 * self.book["lev"]
+        other[self.qqq] += self._put_exposure()
+        if self.powder is not None:
+            other[self.powder] += self.book["powder"] + (0.0 if self.trend_on else self.book["trend"])
+        vec = lambda d: np.array([d[s] for s in self.var_syms])
+        return vec(risky), vec(other)
+
+    def _affordable(self, amt, sleeve):
+        """Part of a planned purchase of `amt` (fraction of NAV, out of powder into "core" or "lev") that keeps the
+        99% VaR within VAR_TARGET x var_limit. The whole amount when the VaR limit is off or has no data yet."""
+        if self.var_R is None or amt <= 0:
+            return amt
+        add = dict.fromkeys(self.var_syms, 0.0)
+        if sleeve == "core":
+            for t, s in self.core_syms.items():
+                add[s] += self.core_w[t]
+        elif self.lev_sym is not None:
+            add[self.lev_sym] += 1.0
+        else:
+            add[self.qqq] += 2.0
+        if self.powder is not None:
+            add[self.powder] -= 1.0
+        risky, other = self._weights()
+        R = self.var_R
+        return amt * room(R @ (risky + other), amt * (R @ np.array([add[s] for s in self.var_syms])),
+                          self.risk.var_target)
+
+    def _risk_open(self, t, nav, why):
+        """Before the strategy rules: high-water mark, drawdown lock (with its cut), daily-loss block, VaR data."""
+        self.var_R = self._var_returns() if self.risk.var_limit > 0 else None
+        event = self.risk.update(float(nav), t)
+        dd = self.risk.drawdown(float(nav))
+        changed = False
+        if event == "lock":
+            sold = self.book["lev"]
+            self.book["powder"] += sold
+            self.book["lev"] = 0.0
+            self.lev_days = 0
+            eq = self.book["core"] + self.book["trend"]     # parked trend money counts: it returns when the trend does
+            trim = min(max(eq + self._put_exposure() - self.risk.equity_cap(self.core_target), 0.0), eq)
+            if trim > 0:
+                k = 1 - trim / eq
+                self.book["core"] *= k
+                self.book["trend"] *= k
+                self.core_parts = {x: v * k for x, v in self.core_parts.items()}
+                self.book["powder"] += trim
+            self.risk.parked += sold + trim
+            self.risk_stats["dd_locks"] += 1
+            changed = sold + trim > 0
+            why.append(f"drawdown {dd:.1%}: sold leverage {sold:.1%}, cut equity {trim:.1%}")
+            self.log(f"[RISK] {t} drawdown {dd:.1%} breaches {self.risk.max_dd:.0%}: leverage sold, equity capped at "
+                     f"{self.risk.equity_cap(self.core_target):.0%}, purchases suspended")
+        elif event == "unlock":
+            self.risk_stats["dd_unlocks"] += 1
+            self.log(f"[RISK] {t} drawdown back to {dd:.1%}: purchases resume")
+        if self.risk.blocked:
+            self.risk_stats["loss_blocks"] += 1
+            self.log(f"[RISK] {t} one-day loss {self.risk.last_ret:.2%} breaches {self.risk.daily_loss:.1%}: "
+                     "no purchases planned at this close")
+        return changed
+
+    def _risk_close(self, why):
+        """After the strategy rules, before the orders: put parked money back while purchases are allowed and VaR has
+        room, then, if VaR is above the limit, scale the risky sleeves down to VAR_TARGET x the limit."""
+        changed = False
+        self.risk.parked = min(self.risk.parked, self.book["powder"])
+        if self.risk.parked > MIN_TRADE and self.risk.buys_allowed:
+            amt = restore_step(self.risk.parked, self._affordable(self.risk.parked, "core"))
+            if amt > 0:
+                self.book["powder"] -= amt
+                self._buy_core(amt)
+                self.risk.parked -= amt
+                self.risk_stats["restores"] += 1
+                changed = True; why.append(f"risk restore {amt:.1%}")
+        if self.var_R is None:
+            return changed
+        risky, other = self._weights()
+        var = historical_var(self.var_R @ (risky + other))
+        k = scale_to_limit(self.var_R @ risky, self.var_R @ other, self.risk.var_target) \
+            if var > self.risk.var_limit else 1.0
+        cut = (1 - k) * float(risky.sum())
+        if cut > MIN_TRADE:
+            self.book["core"] *= k
+            self.core_parts = {x: v * k for x, v in self.core_parts.items()}
+            if self.trend_on:
+                self.book["trend"] *= k
+            self.book["lev"] *= k
+            self.book["powder"] += cut
+            self.risk.parked += cut
+            self.risk_stats["var_cuts"] += 1
+            changed = True; why.append(f"VaR {var:.2%} > {self.risk.var_limit:.2%}: risky sleeves x{k:.2f}")
+            risky, other = self._weights()
+            var = historical_var(self.var_R @ (risky + other))
+        self.var_last = var
+        return changed
 
     def _tranche_allowed(self, p):
         if self.tranche_signal == "COMPOSITE":
@@ -1026,7 +1410,7 @@ class FearTrancheAccumulator(QCAlgorithm):
                     book={k: float(v) for k, v in self.book.items()},
                     core_parts=self.core_parts, trend_on=bool(self.trend_on), lev_days=self.lev_days, i=self.i,
                     last_tranche_i=self.last_tranche_i, last_tranche_px=f(self.last_tranche_px),
-                    last_trim_i=self.last_trim_i, tranche_signal=self.tranche_signal)
+                    last_trim_i=self.last_trim_i, tranche_signal=self.tranche_signal, risk=self.risk.to_dict())
 
     def _save_state(self, t):
         self.object_store.save(self.state_key, json.dumps(self._state(t)))
@@ -1039,7 +1423,9 @@ class FearTrancheAccumulator(QCAlgorithm):
             self.lev_days, self.i, self.last_tranche_i, self.last_trim_i = (
                 st["lev_days"], st["i"], st["last_tranche_i"], st["last_trim_i"])
             self.last_tranche_px = float("inf") if st["last_tranche_px"] is None else st["last_tranche_px"]
-            self.log(f"[RESTART] state from {st['date']} restored; book re-based on actual holdings, no trade")
+            self.risk.restore(st.get("risk", {}))   # high-water mark, drawdown lock, daily-loss block, parked money
+            self.log(f"[RESTART] state from {st['date']} restored; book re-based on actual holdings, no trade "
+                     f"(risk state {self.risk.to_dict()})")
             return
         # No usable state: describe what the account holds and wait for real signals.
         nav = self.portfolio.total_portfolio_value
@@ -1137,6 +1523,8 @@ class FearTrancheAccumulator(QCAlgorithm):
         if self.hedge is not None:
             self.hedge.report()
         self.log(f"[DATA SUMMARY] sessions={self.i} missing={self.data_missing} equity_delays={self.equity_delays}")
+        if self.risk.active:
+            self.log(f"[RISK SUMMARY] {dict(sorted(self.risk_stats.items()))} state={self.risk.to_dict()}")
         book = self._fmt() if self.book is not None else "uninitialized"
         self.log(f"[END] book={book} NAV={self.portfolio.total_portfolio_value:,.0f}")
 

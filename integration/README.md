@@ -1,5 +1,7 @@
 # Fear strategy integration
 
+[Risk limits and course windows](RISK_LIMITS.md) adds the guide's stop-loss, drawdown, daily-loss and 99% VaR limits, the MATH 585 test windows, and thresholds calibrated on 2015–2019 for the integrated configuration.
+
 The published v2 is reproducible at [613318c](https://github.com/davidwang0116/FearTradeStrategy/tree/613318cfd290c757b84b4e8ccbdb2bc0e1e2208b). Running its strategy driver against the pinned panel reproduced the published `results/strategy_variants.csv` byte for byte. The panel's SHA-256 is `494f82e1b87eb7de4aea32fbb195fb51578ba82798827a02b87410f231353198`.
 
 | 2007–2026 QQQ/SPY reference | Sharpe | CAGR | Max drawdown |

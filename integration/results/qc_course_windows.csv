@@ -1,0 +1,22 @@
+window,limits,hedge,backtest_id,sharpe,max_dd_pct,longest_dd_months,daily_vol_pct,return_pct,qc_sharpe
+OOS_BLIND,off,"85% put held, touch",2716399e7ec565ce3a346fc1dac1db14,1.66,-7.9,4.1,0.69,18.9,1.225
+OOS_BLIND,calibrated,"85% put held, touch",73177cedf72c96f378a51781a0f61afe,0.97,-4.4,3.9,0.32,7.8,0.409
+OOS_BLIND,calibrated,"85% put re-struck at 80%, patient",19c2bad86fb303ff85f4b6ed5a1104b3,0.96,-4.5,3.9,0.32,7.8,0.403
+IS,off,"85% put held, touch",4dff8ce615304904fdb1e0c226cd0ac8,0.74,-13.6,18.7,0.66,51.2,0.523
+IS,calibrated,"85% put held, touch",537e9597c230ad77539de4066d353b9f,0.81,-7.2,14.1,0.42,36.1,0.51
+IS,calibrated,"85% put re-struck at 80%, patient",6ccf41571210fefe7dcd96afc0fb2c7b,0.79,-7.3,16.8,0.42,35.8,0.497
+OOS_A,off,"85% put held, touch",30553df14aabc8de933064d09abba79b,2.06,-5.2,1.8,0.68,14.3,1.709
+OOS_A,calibrated,"85% put held, touch",fdb34e8c77ee8e8dd53c68187834c9d7,1.91,-4.2,1.8,0.53,11.0,1.472
+OOS_A,calibrated,"85% put re-struck at 80%, patient",afad3e65dae3ee7d370e3aedf687b073,2.00,-4.1,1.8,0.53,11.4,1.562
+OOS_B,off,"85% put held, touch",49ae89cce7bf073b9d1a8e6e3bb5368d,-2.04,-16.3,5.9,1.02,-15.2,-1.342
+OOS_B,calibrated,"85% put held, touch",71737674464c400c0075e84b5575f5c3,-2.03,-9.3,5.9,0.47,-6.7,-1.386
+OOS_B,calibrated,"85% put re-struck at 80%, patient",004c5e4200a4a083d3a20213db43b0b7,-2.03,-9.3,5.9,0.47,-6.7,-1.386
+OOS_C,off,"85% put held, touch",6df3bf149f39c0c9af366436683d6d4e,0.16,-7.3,3.7,0.90,2.6,-0.007
+OOS_C,calibrated,"85% put held, touch",3d5c20fb8dcda1cf555425001257a86a,0.08,-4.6,3.7,0.59,2.1,-0.127
+OOS_C,calibrated,"85% put re-struck at 80%, patient",3b22f9e4b57a3b2fe989e171fdb702dd,0.07,-4.7,4.1,0.59,2.0,-0.164
+STRESS_2020,off,"85% put held, touch",c546e756be5e92afa19f08402c54ea66,1.66,-17.2,2.6,1.71,28.2,1.846
+STRESS_2020,calibrated,"85% put held, touch",cd7776fd401d85d97f681c6950cf36e3,0.39,-9.1,6.4,0.66,2.3,0.339
+STRESS_2020,calibrated,"85% put re-struck at 80%, patient",bb9e959117539bf8dc44fb16ec9c14ec,0.38,-9.1,6.4,0.70,2.4,0.354
+STRESS_2025,off,"85% put held, touch",413550aee846e307d7a90ed19eda969e,2.75,-4.9,1.0,0.71,23.1,2.215
+STRESS_2025,calibrated,"85% put held, touch",8465441b945c809a6cda989d6418b470,1.42,-4.4,1.0,0.43,8.6,0.828
+STRESS_2025,calibrated,"85% put re-struck at 80%, patient",cb4a46d936ef8278ec71b782839aecf6,1.42,-4.4,1.0,0.43,8.6,0.828

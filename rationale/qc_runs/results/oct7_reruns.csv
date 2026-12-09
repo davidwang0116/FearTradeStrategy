@@ -1,0 +1,9 @@
+run,project,code,config,backtest_id,daily_sharpe,cagr,total_return,max_dd_daily,qc_sharpe,qc_cagr,qc_net,qc_dd,dsharpe_vs_control,lb,ub
+O1,40728208,fixed,"v2, no put",45237fce9be242e57ab0dc0a2f32a0c8,1.021,0.1402,5.933,-0.264,0.675,0.13996,5.92496,0.279,,,
+O2,40728208,fixed,"v2 + 85% put held, touch",9240bf9a179cd65cff1cb02a867d2062,0.987,0.1177,4.163,-0.265,0.631,0.11743,4.15641,0.265,-0.036,-0.105,0.037
+O3,40728208,fixed,"v2 + 85% put re-struck at 80%, patient",aafcc6e4f03fd334a8d83f656e93e1db,1.063,0.1163,4.074,-0.194,0.677,0.11611,4.06729,0.196,0.042,-0.061,0.132
+O4,40728208,fixed,"A+V, no put",b289b91174c0c142882cc9b39054ad1d,1.066,0.1514,7.009,-0.278,0.719,0.15113,6.99776,0.293,,,
+O5,40728208,fixed,"A+V + 85% put held, touch",10d75649d779bcd24c640cd2319e57a0,1.04,0.1298,5.059,-0.279,0.674,0.12958,5.04956,0.28,-0.029,-0.097,0.041
+O6,40728208,fixed,"A+V + 85% put re-struck at 80%, patient",1feb2cd488e69ecc2a090c03a34d4254,1.098,0.1279,4.909,-0.213,0.709,0.12767,4.90007,0.215,0.031,-0.064,0.118
+X1,40738488,"original (4e95d6d, round-trip bug)","v2 + 85% put held, touch",334c095ec305ce7a4fc5ab30ac8113e8,1.007,0.1175,4.152,-0.206,0.642,0.11728,4.14592,0.206,-0.018,-0.125,0.075
+X2,40738488,"original (4e95d6d, round-trip bug)","A+V + 85% put held, touch",eb949560293c33ca0cb4a71719db30b4,1.049,0.1287,4.973,-0.223,0.677,0.12849,4.96376,0.224,,,

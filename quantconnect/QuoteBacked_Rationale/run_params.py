@@ -2,7 +2,7 @@
 
 main.py reads RUN_PARAMETERS first and falls back to QuantConnect project parameters. To rerun any backtest listed
 in README.ipynb, set RUN_PARAMETERS = RUNS["<id>"] and press Backtest. All values are strings, as QC parameters are.
-main.py is the bundle of qc/signals.py, qc/hedge.py and qc/main.py from
+main.py is the bundle of qc/signals.py, qc/course_windows.py, qc/risk_limits.py, qc/hedge.py and qc/main.py from
 https://github.com/davidwang0116/FearTradeStrategy (quantconnect/QuoteBacked_Rationale/, built by
 tools/build_qc_projects.py).
 """
@@ -14,6 +14,12 @@ AV = {"sleeves": "BASKET", "core": "QQQ:0.8,SPY:0.2", "core_target": "0.80",  # 
       "ladder": "SCALED", "tranche_signal": "VIX_EASING"}
 PUT = {"overlay": "HEDGE12M", "hedge_exit": "hold", "hedge_proceeds": "tbill"}  # 12-month protective put
 PATIENT = {"hedge_exec": "patient"}          # 10:30-15:45, start at mid, tightest spread (qc/hedge.py docstring)
+RESTRIKE = {"hedge_restrike": "0.80"}         # re-strike while calm once the strike is below 80% of spot
+# Course windows (qc/course_windows.py): the `window` parameter sets the dates, capital defaults to $10 million.
+COURSE = {"price_mode": "raw", "powder": "CASH", "trace_signals": "0"}
+LIMITS = {"lev_stop": "0.15", "max_dd": "0.07", "dd_equity": "0.60", "dd_resume": "0.035",
+          "daily_loss": "0.025", "var_limit": "0.0125"}   # calibrated on 2015-2019 (integration/RISK_LIMITS.md)
+WINDOWS = ("IS", "OOS_A", "OOS_B", "OOS_C", "STRESS_2020", "STRESS_2025", "OOS_BLIND")
 
 
 def run(*parts, **extra):
@@ -48,5 +54,12 @@ RUNS = {
     "F2": run(COMMON, sleeves="BASKET", overlay="NONE",
               core="QQQ:2.25,SPY:2.25,XLB:0.5,XLE:0.5,XLF:0.5,XLI:0.5,XLK:0.5,XLP:0.5,XLU:0.5,XLV:0.5,XLY:0.5"),
 }
+
+# Course windows: integrated A+V+P (held 85% put, touch execution, as calibrated locally), limits off and calibrated,
+# and the re-struck put with patient execution (P2's hedge) with the calibrated limits.
+for _w in WINDOWS:
+    RUNS[f"{_w}_off"] = run(COURSE, AV, PUT, window=_w)
+    RUNS[f"{_w}_cal"] = run(COURSE, AV, PUT, LIMITS, window=_w)
+    RUNS[f"{_w}_cal_P2"] = run(COURSE, AV, PUT, PATIENT, RESTRIKE, LIMITS, window=_w)
 
 RUN_PARAMETERS = RUNS["P2"]      # best configuration on historical quotes
