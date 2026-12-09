@@ -1,11 +1,11 @@
 # QuantConnect projects and backtests
 
-All cloud backtests live in the DUKE_MA585 organization (LEAN 2.5.0.0.18319). The code that ran is in this repository, and each project has a `README.ipynb` and a `run_params.py` listing the exact parameters of every run.
+All cloud backtests live in the DUKE_MA585 organization (LEAN 2.5.0.0.18319). The exact files of both projects are in [`quantconnect/`](../quantconnect/README.md), ready to upload to any QuantConnect account. Each project has a `README.ipynb` and a `run_params.py` listing the exact parameters of every run.
 
 | QuantConnect project | Id | What it holds | Code in this repo |
 |---|---|---|---|
-| [FearTradeStrategy/QuoteBacked_Rationale](https://www.quantconnect.com/project/40728208) | 40728208 | Fear strategy with and without the 12-month put on historical option quotes; execution and re-strike variants; sector cores | `rationale/qc_runs/main.py` (bundle of `qc/signals.py`, `qc/hedge.py`, `qc/main.py`) and `rationale/qc_runs/qc_project_files/quote_backed/` |
-| [FearTradeStrategy/SectorDiversification](https://www.quantconnect.com/project/40729254) | 40729254 | Static cores built with QC portfolio-construction tools | `qc/sector_diversification.py` and `rationale/qc_runs/qc_project_files/sector/` |
+| [FearTradeStrategy/QuoteBacked_Rationale](https://www.quantconnect.com/project/40728208) | 40728208 | Fear strategy with and without the 12-month put on historical option quotes; execution and re-strike variants; sector cores [`quantconnect/QuoteBacked_Rationale/`](../quantconnect/QuoteBacked_Rationale) (bundle of `qc/signals.py`, `qc/hedge.py`, `qc/main.py`) |
+| [FearTradeStrategy/SectorDiversification](https://www.quantconnect.com/project/40729254) | 40729254 | Static cores built with QC portfolio-construction tools [`quantconnect/SectorDiversification/`](../quantconnect/SectorDiversification) (`qc/sector_diversification.py`) |
 
 Earlier runs by teammates (unhedged 2012–2026 baselines, 2020 and 2022 stress pairs, the long-window quote audit) are documented in [integration/QUANTCONNECT.md](../integration/QUANTCONNECT.md). Their hedged long-window runs used the original hedge code (see "Correction" below).
 
@@ -65,7 +65,7 @@ The bug is fixed in `qc/hedge.py`, and every hedged result above uses the fixed 
 ## Reproduce a run
 
 1. Open project 40728208 and set `RUN_PARAMETERS = RUNS["P2"]` (or another id) in `run_params.py`, then press Backtest.
-2. Or upload `rationale/qc_runs/main.py` together with a `run_params.py` to any project.
+2. Or upload the files of `quantconnect/QuoteBacked_Rationale/` to a project in your own account (see [quantconnect/README.md](../quantconnect/README.md)).
 3. `python tools/build_qc_algorithm.py out.py --param KEY=VALUE ...` builds a single-file version with the parameters baked in.
 
 The daily equity of every valid run is stored in project 40728208 as `daily_equity_controls.py`, `daily_equity_hedge_v2.py` and `daily_equity_hedge_av.py`, and `README.ipynb` recomputes the statistics from them.
