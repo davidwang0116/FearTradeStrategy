@@ -342,3 +342,15 @@ def test_longest_drawdown_months():
     m = dict(sharpe=1.1, max_drawdown=-0.09, dd_months=5.0, daily_vol=0.009)
     assert targets_met(m, "IS") == dict(sharpe=True, max_drawdown=True, dd_months=False, daily_vol=True)
     assert targets_met(dict(m, max_drawdown=-0.16), "STRESS_2020") == dict(stress_loss=False)
+
+
+def test_spy_benchmark_return():
+    from calibrate_limits import spy_return, window_metrics
+    days = pd.to_datetime(["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07"])
+    r_spy = pd.Series([0.50, 0.10, -0.05, 0.02], index=days)                # the first day's return is not earned
+    assert spy_return(r_spy, days) == pytest.approx(1.10 * 0.95 * 1.02 - 1)
+    assert np.isnan(spy_return(r_spy.iloc[:3], days))                         # no SPY close: no benchmark
+    frame = pd.DataFrame(dict(nav=[100.0, 101.0, 100.0, 103.0], expo=0.8), index=days)
+    m = window_metrics(frame, pd.Series(0.0, index=days), r_spy)
+    assert m["vs_spy"] == pytest.approx(0.03 - (1.10 * 0.95 * 1.02 - 1))
+    assert "spy_return" not in window_metrics(frame, pd.Series(0.0, index=days))

@@ -56,34 +56,58 @@ Ranking uses the number of in-sample targets met, then in-sample Sharpe. Fifty-f
 
 Targets: Sharpe ≥ 1.0 in-sample and ≥ 0.6 out-of-sample, max drawdown under 10%, longest drawdown under 4 months, daily volatility under 1%, and a stress-window loss under 15%. Stress loss is measured as the maximum drawdown inside the window. Longest drawdown runs from a peak to the first close back at it, or to the window's end.
 
-| Window | Limits | Sharpe | Max DD | Longest DD (months) | Daily vol | Return | Targets met |
-|---|---|---:|---:|---:|---:|---:|---|
-| IS | off | 0.87 | −11.7% | 18.2 | 0.62% | 57.8% | 1/4 |
-| IS | calibrated | 0.99 | −6.6% | 14.1 | 0.39% | 41.6% | 2/4 (Sharpe, duration missed) |
-| OOS_A | off | 2.21 | −4.9% | 1.7 | 0.66% | 14.6% | 4/4 |
-| OOS_A | calibrated | 2.11 | −3.9% | 1.7 | 0.53% | 11.6% | 4/4 |
-| OOS_B | off | −1.62 | −15.9% | 5.9 | 1.25% | −14.7% | 0/4 |
-| OOS_B | calibrated | −1.32 | −8.9% | 5.9 | 0.57% | −5.0% | 2/4 (Sharpe, duration missed) |
-| OOS_B | VaR only | −1.69 | −8.8% | 5.9 | 0.60% | −7.0% | 2/4 |
-| OOS_C* | off | 0.63 | −7.2% | 3.3 | 0.95% | 4.5% | 4/4 |
-| OOS_C* | calibrated | 0.69 | −4.6% | 3.3 | 0.65% | 3.8% | 4/4 |
-| STRESS_2020 | off | 2.29 | −14.5% | 1.8 | 1.47% | 34.4% | 1/1 |
-| STRESS_2020 | calibrated | 0.80 | −8.1% | 6.0 | 0.58% | 4.3% | 1/1 |
-| STRESS_2020 | VaR only | 0.87 | −8.4% | 5.5 | 0.62% | 5.0% | 1/1 |
-| STRESS_2025 | off | 2.87 | −4.8% | 0.9 | 0.81% | 26.6% | 1/1 |
-| STRESS_2025 | calibrated | 1.52 | −4.8% | 1.0 | 0.50% | 9.8% | 1/1 |
+| Window | Limits | Sharpe | Max DD | Longest DD (months) | Daily vol | Return | SPY | Targets met |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| IS | off | 0.87 | −11.7% | 18.2 | 0.62% | 57.8% | 60.5% | 1/4 |
+| IS | calibrated | 0.99 | −6.6% | 14.1 | 0.39% | 41.6% | 60.5% | 2/4 (Sharpe, duration missed) |
+| OOS_A | off | 2.21 | −4.9% | 1.7 | 0.66% | 14.6% | 13.9% | 4/4 |
+| OOS_A | calibrated | 2.11 | −3.9% | 1.7 | 0.53% | 11.6% | 13.9% | 4/4 |
+| OOS_B | off | −1.62 | −15.9% | 5.9 | 1.25% | −14.7% | −17.9% | 0/4 |
+| OOS_B | calibrated | −1.32 | −8.9% | 5.9 | 0.57% | −5.0% | −17.9% | 2/4 (Sharpe, duration missed) |
+| OOS_B | VaR only | −1.69 | −8.8% | 5.9 | 0.60% | −7.0% | −17.9% | 2/4 |
+| OOS_C* | off | 0.63 | −7.2% | 3.3 | 0.95% | 4.5% | 5.6% | 4/4 |
+| OOS_C* | calibrated | 0.69 | −4.6% | 3.3 | 0.65% | 3.8% | 5.6% | 4/4 |
+| STRESS_2020 | off | 2.29 | −14.5% | 1.8 | 1.47% | 34.4% | 7.4% | 1/1 |
+| STRESS_2020 | calibrated | 0.80 | −8.1% | 6.0 | 0.58% | 4.3% | 7.4% | 1/1 |
+| STRESS_2020 | VaR only | 0.87 | −8.4% | 5.5 | 0.62% | 5.0% | 7.4% | 1/1 |
+| STRESS_2025 | off | 2.87 | −4.8% | 0.9 | 0.81% | 26.6% | 19.3% | 1/1 |
+| STRESS_2025 | calibrated | 1.52 | −4.8% | 1.0 | 0.50% | 9.8% | 19.3% | 1/1 |
 
-\*The local panel's SPY series ends on September 11, 2026, so window C covers May 1 to September 11 only. The VaR-only twin matches the calibrated row in the IS, A, C and 2025 windows. [All windows](results/limits_windows.csv) · [All 819 in-sample runs](results/limits_grid.csv)
+\*The local panel's SPY series ends on September 11, 2026, so window C covers May 1 to September 11 only. SPY is buy-and-hold over the same sessions. The panel's SPY understates the total return by about 1.4% a year (see the allocation study), so QC's SPY benchmark will be a little higher, mostly in the five-year in-sample window. The VaR-only twin matches the calibrated row in the IS, A, C and 2025 windows. [All windows](results/limits_windows.csv) · [All 819 in-sample runs](results/limits_grid.csv)
 
 The limits bring the in-sample and window-B drawdowns and volatility inside their targets, and both stress tests stay under the 15% loss limit. The other targets remain open:
 
-- In-sample Sharpe reaches 0.99, just under 1.0. A finer VaR grid could probably edge past it, but that would be fitting noise in a five-year sample.
-- No setting gets the longest in-sample drawdown under 14.1 months. Limits cut drawdown depth, but recovery still needs equity gains, and less exposure makes recovery slower.
+- In-sample Sharpe reaches 0.99, just under 1.0. The second pass below found nothing that clears 1.0 by more than noise.
+- No setting in the first grid gets the longest in-sample drawdown under 14.1 months (8.3 months at best in the second pass). Limits cut drawdown depth, but recovery still needs equity gains, and less exposure makes recovery slower.
 - Window B starts close to a peak and never recovers before it ends, so its longest drawdown is almost the whole window. Its Sharpe stays negative because the market fell throughout.
 - The VaR limit keeps exposure low after volatile periods. That turns the 2020 stress window's +34.4% into +4.3%, and the 2025 window's +26.6% into +9.8%.
+- Against SPY, the calibrated limits trail in five of six windows and lead only in window B. With the limits off the strategy leads in four (A, B and both stress windows) but misses the drawdown target in-sample and both the drawdown and volatility targets in window B. The guide moves the score by up to 10% for beating or trailing SPY, and lowers it for material misses on the targets. This write-up keeps the limits on, because the targets apply to every window and the drawdown and volatility misses with the limits off are large.
 - The thresholds depend on the put. In the offline QC harness, which cannot model the put, the same thresholds trip the 7% drawdown limit three times in 2015–2019 and give in-sample Sharpe 0.79 against 0.88 with the limits off. The cloud run uses real put quotes, which the quote audit found about 25% above the model's ask, so it may land between the two.
 
 These are local-model numbers. They use the synthetic QLD path, next-close fills and modeled put prices, and the QuantConnect windows still need to be run in the cloud.
+
+## Second pass: can the limits do better?
+
+[limits_second_pass.py](limits_second_pass.py) widened the search in December 2026, after the first calibration and its out-of-sample windows had been seen. It is a hunt for a clearly better in-sample setting, not a new test. It found none, and the first-pass thresholds stand.
+
+**Wider limits, 8,379 in-sample runs.** The VaR lookback ran from 63 to 756 sessions and the VaR limit from 1% to 3%, with a deeper drawdown cut (30% equity) and the first pass's stop-loss and daily-loss choices. Feasible means max drawdown above −10% and daily volatility under 1%.
+
+| VaR lookback (sessions) | 63 | 126 | 252 | 378 | 504 | 756 |
+|---|---:|---:|---:|---:|---:|---:|
+| Best in-sample Sharpe, feasible | 0.93 | 0.90 | **0.99** | 0.89 | 0.81 | 0.85 |
+| Shortest longest drawdown (months), feasible | 17.8 | 16.7 | 14.1 | 12.7 | 8.3 | 8.5 |
+
+The one-year lookback at 1.25% is still the best. Longer lookbacks react less to a single shock and give exposure back sooner, so the longest drawdown shortens, but drawdowns get deeper (−8.4% at 504 sessions) and Sharpe falls to about 0.8. The deeper drawdown cut never binds in 2015–2019.
+
+**Allocation together with the limits, 168 settings in every window.** Equity share 60–90%, QQQ share of the core 50/80/100%, trend guard on or off, VaR limit off to 2.5%; the other limits at their calibrated values. The best in-sample Sharpe is 1.03 (60% equity, all-QQQ core, no trend guard, VaR 1%); all-QQQ at 80% equity with no guard and VaR 1.25% gives 1.02 with a 9.7-month longest drawdown. Those clear 1.0 by 0.02–0.03. Over five years the standard error of an annualised Sharpe ratio is roughly 0.5, so the gap is noise. They also give up part of window B (Sharpe −1.65 against −1.32) and overturn the allocation study's 80/20 core and trend guard. Not adopted. [Every run](results/limits_second_pass_allocation.csv) · [limit grid](results/limits_second_pass_grid.csv)
+
+**Volatility-rescaled VaR (prototype only, not in the repo).** Filtered historical simulation rescales each past return by today's EWMA volatility over its own (λ 0.94, 0.97, 0.99), so VaR follows current volatility. The best case, λ 0.99 with a one-year window at 1.25%, reaches in-sample Sharpe 1.03, but its longest drawdown grows to 16.8 months and the 2020 stress window falls to +0.4%. The faster settings (λ 0.94 and 0.97) score 0.77–0.90. Dropped, so the engines are unchanged.
+
+What the search says about the open targets:
+
+- **In-sample Sharpe**: the best setting in each family lands between 0.99 and 1.03. Whether it clears 1.0 depends on choices that differ by noise.
+- **Drawdown duration** cannot get under 4 months in 2015–2019 with this strategy. The market's own drawdowns in 2015–16 and 2018–19 lasted longer than that, and a long-only book recovers only as fast as its holdings. The best any setting manages is 8.3 months.
+- **Window B** (SPY −17.9%) has no long-only setting with a positive return. The best is −4.5% (90% equity, all-QQQ, trend guard on, VaR 1.25%), still a negative Sharpe.
 
 ## Running a course window on QuantConnect
 

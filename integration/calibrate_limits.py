@@ -12,9 +12,13 @@ daily_loss, var_limit), then to the milder drawdown response (higher dd_equity, 
 The first version broke ties toward the fewest limits instead; that twin ("VaR only") is still reported. Out-of-sample
 and stress windows are only reported, never used to choose.
 
+Benchmark: the guide scores each window's return against SPY's. spy_return is buy-and-hold SPY from the window's
+first close to its last, on the same sessions. The panel's SPY understates the total return (about 1.4%/yr in
+2013-2022, see allocation/research/allocation_study.py), so a narrow lead over it is not a safe lead over QC's SPY.
+
 Outputs: integration/results/limits_grid.csv (every in-sample run) and limits_windows.csv (limits off, the selected
 thresholds and the VaR-only twin in each window). The local panel ends 2026-09-11 for SPY, so window C covers
-2026-05-01 to 2026-09-11 only.
+2026-05-01 to 2026-09-11 only. limits_second_pass.py widens the search after the fact.
 """
 import argparse
 from dataclasses import replace
@@ -81,13 +85,23 @@ def longest_drawdown_months(nav):
     return longest / 30.4375
 
 
-def window_metrics(frame, rf):
+def spy_return(r_spy, sessions):
+    """Buy-and-hold SPY from the first to the last of `sessions` (the first session's own return is not earned)."""
+    r = r_spy.reindex(sessions[1:])
+    return float((1 + r).prod() - 1) if r.notna().all() else np.nan
+
+
+def window_metrics(frame, rf, r_spy=None):
     nav = frame.nav
     stats = perf_stats(nav, rf)
-    return dict(first=nav.index[0].date(), last=nav.index[-1].date(), sessions=len(nav), sharpe=stats["Sharpe"],
-                max_drawdown=stats["MaxDD"], dd_months=longest_drawdown_months(nav),
-                daily_vol=nav.pct_change().std(), window_return=nav.iloc[-1] / nav.iloc[0] - 1,
-                avg_exposure=frame.expo.mean())
+    out = dict(first=nav.index[0].date(), last=nav.index[-1].date(), sessions=len(nav), sharpe=stats["Sharpe"],
+               max_drawdown=stats["MaxDD"], dd_months=longest_drawdown_months(nav),
+               daily_vol=nav.pct_change().std(), window_return=nav.iloc[-1] / nav.iloc[0] - 1,
+               avg_exposure=frame.expo.mean())
+    if r_spy is not None:
+        spy = spy_return(r_spy, nav.index)
+        out.update(spy_return=spy, vs_spy=out["window_return"] - spy)
+    return out
 
 
 def targets_met(m, window):
@@ -149,15 +163,15 @@ def fmt(x, kind):
 def report(windows, chosen):
     lines = ["Selected thresholds (calibrated on 2015-2019 only): " +
              ", ".join(f"{k}={'off' if v in (0, None) else v}" for k, v in chosen.items()), "",
-             "| Window | Dates | Limits | Sharpe | Max DD | Longest DD (months) | Daily vol | Return | Targets met |",
-             "|---|---|---|---:|---:|---:|---:|---:|---|"]
+             "| Window | Dates | Limits | Sharpe | Max DD | Longest DD (months) | Daily vol | Return | SPY | Targets met |",
+             "|---|---|---|---:|---:|---:|---:|---:|---:|---|"]
     for r in windows.itertuples():
         flags = {k: getattr(r, f"meets_{k}", None) for k in TARGET_NAMES}
         met = [k for k, v in flags.items() if isinstance(v, (bool, np.bool_)) and v]
         missed = [k for k, v in flags.items() if isinstance(v, (bool, np.bool_)) and not v]
         lines.append(f"| {r.window} | {r.first} → {r.last} | {r.limits} | {fmt(r.sharpe, 'num')} | "
                      f"{fmt(r.max_drawdown, 'pct')} | {fmt(r.dd_months, 'mo')} | {fmt(r.daily_vol, 'pp')} | "
-                     f"{fmt(r.window_return, 'pct')} | {len(met)}/{len(met) + len(missed)}"
+                     f"{fmt(r.window_return, 'pct')} | {fmt(r.spy_return, 'pct')} | {len(met)}/{len(met) + len(missed)}"
                      f"{' (missed: ' + ', '.join(missed) + ')' if missed else ''} |")
     return "\n".join(lines)
 
@@ -183,7 +197,7 @@ def main():
     for window in WINDOWS:
         for label, cfg in (("off", base), ("calibrated", selected), ("VaR only (tie)", fewest)):
             frame, _ = simulate(data, gate, cfg, window)
-            m = window_metrics(frame, data.rf)
+            m = window_metrics(frame, data.rf, data.r_spy)
             met = targets_met(m, window)
             rows.append(dict(window=window, limits=label, **m, **{f"meets_{k}": v for k, v in met.items()},
                              **thresholds(cfg)))
